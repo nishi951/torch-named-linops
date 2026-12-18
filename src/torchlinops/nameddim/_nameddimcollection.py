@@ -221,7 +221,6 @@ class NamedDimCollection:
         - Adding Ellipsis to a shape e.g. (A,) -> (..., A)
 
         """
-
         oldshape = self._lookup(oldshape_name)
         if isinstance(oldshape, ND | str):  # Updating a Singleton
             oldshape = normalize((oldshape,))

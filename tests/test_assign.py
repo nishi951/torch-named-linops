@@ -40,6 +40,10 @@ def test_assign_then_apply_hard():
     assert a is not None
     assert a.assign(("...", "A")) == ("A",)  # Ellipsis is deleted
 
+    a = match(("A", "...", "B"), ("A", "B"))
+    assert a is not None
+    assert a.assign(("A", "...", "B")) == ("A", "B")
+
 
 def test_assign_then_apply_uniqueness():
     a = match(("()", "()"), ("...", "A"))

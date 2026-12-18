@@ -160,7 +160,9 @@ def skeleton(shape: tuple[ND | str, ...]):
     return tuple(replace[d] if d != ELLIPSES else d for d in shape)
 
 
-def match(source: tuple, target: tuple, replace=False) -> Assignment | None:
+def match(
+    source: tuple, target: tuple, replace=False, priority="target"
+) -> Assignment | None:
     """
     Examples
     --------
@@ -228,37 +230,42 @@ def match(source: tuple, target: tuple, replace=False) -> Assignment | None:
         return None
 
     # Unpack the DP to get the assignments
-    mapping = [[] for _ in range(len(source))]
+    # mapping = [[] for _ in range(len(source))]
+    path = []
     row, col = len(source), len(target)
     while True:
         if row == 0 and col == 0:
             break
+        curr_source = source[row - 1] if row > 0 else None
+        curr_target = target[col - 1] if col > 0 else None
+        path.append(((curr_source, row - 1), (curr_target, col - 1)))
         assert ptrs[row][col] is not None, "Detected None ptr in passing match."
-        if col - 1 >= 0:
-            mapping[max(0, row - 1)].insert(0, col - 1)
         drow, dcol = ptrs[row][col]
         row = row + drow
         col = col + dcol
 
+    for (curr_source, i), (curr_target, j) in reversed(path):
+        ...
+
     # Assign non-ELLIPSES strictly to non-ELLIPSES
-    output = []
-    for src, lst in zip(source, mapping):
-        if is_ellipses(src):
-            output.append(tuple(lst))
-        else:
-            # Only assign to ELLIPSES if its the only option
-            if all(is_ellipses(target[elem]) for elem in lst):
-                output.append(lst[0])
-            else:
-                # Assign to the non-ELLIPSES element
-                for elem in lst:
-                    if target[elem] != ELLIPSES:
-                        output.append(elem)
-                        break
-    mapping = tuple(output)
-    if replace:
-        return Assignment(old_source, target, mapping)
-    return Assignment(source, target, mapping)
+    # output = []
+    # for src, lst in zip(source, mapping):
+    #     if is_ellipses(src):
+    #         output.append(tuple(lst))
+    #     else:
+    #         # Only assign to ELLIPSES if its the only option
+    #         if all(is_ellipses(target[elem]) for elem in lst):
+    #             output.append(lst[0])
+    #         else:
+    #             # Assign to the non-ELLIPSES element
+    #             for elem in lst:
+    #                 if target[elem] != ELLIPSES:
+    #                     output.append(elem)
+    #                     break
+    # mapping = tuple(output)
+    # if replace:
+    #     return Assignment(old_source, target, mapping)
+    # return Assignment(source, target, mapping)
 
 
 def ALWAYS_REPLACE(_dim, _new_dim):
