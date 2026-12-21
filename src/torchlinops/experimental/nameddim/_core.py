@@ -4,7 +4,7 @@ from warnings import warn
 import einops.parsing
 
 
-@dataclass(slots=True, frozen=True)
+@dataclass
 class Dimension:
     """A symbol representing some number of possibly anonymous dimensions.
 
@@ -21,7 +21,9 @@ class Dimension:
 
     def __post_init__(self):
         if not einops.parsing.ParsedExpression.check_axis_name(self.__einops_repr__()):
-            warn(f"Dimension named '{self.name}' is not usable as an einops axis.")
+            warn(
+                f"Dimension named '{self.__einops_repr__()}' is not usable as an einops axis."
+            )
 
     def matches(self, other: "Dimension | None"):
         if other is None:
@@ -43,13 +45,17 @@ class Dimension:
         return str(self)
 
 
-# @dataclass(slots=True, frozen=True)
-# class AnyDimension(Dimension):
-#     def match(self, other: "NamedDimension" | None):
-#         return other is not None
+@dataclass
+class AnyDimension(Dimension):
+    def matches(self, other: "Dimension | None"):
+        return other is not None
 
-#     def __repr__(self):
-#         return repr(self.name)
+    def __repr__(self):
+        return "(" + super().__repr__() + ")"
+
+    def __einops_repr__(self):
+        return "any_" + super().__einops_repr__() + "_any"
+
 
 # @dataclass(slots=True, frozen=True)
 # class EllipsisDimension(Dimension):

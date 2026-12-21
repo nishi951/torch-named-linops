@@ -1,6 +1,6 @@
 import pytest
 
-from torchlinops.experimental.nameddim import Dimension
+from torchlinops.experimental.nameddim import Dimension, AnyDimension
 
 
 class TestDimension:
@@ -13,7 +13,7 @@ class TestDimension:
         aprime = a.adjoint()
         assert aprime.prime
 
-    def test_match(self):
+    def test_matches(self):
         a = Dimension("A")
         a2 = Dimension("A")
         b = Dimension("B")
@@ -40,3 +40,32 @@ class TestDimension:
         A1 = Dimension("A1", prime=True)
 
         assert format(A1, "einops") == "A1_p"
+
+
+class TestAnyDimension:
+    def test_matches(self):
+        _any = AnyDimension("")
+        assert _any.matches(Dimension("A"))
+        assert _any.matches(Dimension("B"))
+        assert _any.matches(AnyDimension(""))
+        assert _any.matches(AnyDimension("A"))
+
+    def test_repr(self):
+        _any = AnyDimension("")
+        assert str(_any) == "()"
+
+        _any = AnyDimension("A")
+        assert str(_any) == "(A)"
+
+        _any = AnyDimension("A", prime=True)
+        assert str(_any) == "(A')"
+
+    def test_einops_repr(self):
+        _any = AnyDimension("")
+        assert _any.__einops_repr__() == "any__any"
+
+        _any = AnyDimension("A")
+        assert _any.__einops_repr__() == "any_A_any"
+
+        _any = AnyDimension("B", prime=True)
+        assert _any.__einops_repr__() == "any_B_p_any"
