@@ -25,10 +25,10 @@ class Dimension:
                 f"Dimension named '{self.__einops_repr__()}' is not usable as an einops axis."
             )
 
-    def matches(self, other: "Dimension | None"):
-        if other is None:
+    def matches(self, other: "Dimension | None") -> bool:
+        if not other:
             return False
-        return self.name == other.name
+        return self.name == other.name and self.prime == other.prime
 
     def adjoint(self):
         return Dimension(self.name, not self.prime)
@@ -47,20 +47,33 @@ class Dimension:
 
 @dataclass
 class AnyDimension(Dimension):
-    def matches(self, other: "Dimension | None"):
+    def matches(self, other: "Dimension | None") -> bool:
         return other is not None
 
     def __repr__(self):
         return "(" + super().__repr__() + ")"
 
     def __einops_repr__(self):
+        # Guarantees the identifier neither starts nor ends with underscore
         return "any_" + super().__einops_repr__() + "_any"
 
 
-# @dataclass(slots=True, frozen=True)
-# class EllipsisDimension(Dimension):
-#     def match(self, other: "NamedDimension" | None):
-#         return True
+@dataclass
+class EllipsisDimension(Dimension):
+    def __post_init__(self):
+        pass  # Bypass check for warning because we have a special einops repr for ellipsis.
+
+    def matches(self, other: "Dimension | None"):
+        return True
+
+    def __repr__(self):
+        return super().__repr__() + "..."
+
+    def __einops_repr__(self):
+        """Note: All EllipsesDimensions are represented as '...'. Therefore, using multiple
+        ellipses dimensions in the same einops dimension list is generally not possible"""
+        return "..."
+
 
 # ANY = AnyDimension("")
 # ELLIPSIS = EllipsisDimension("")

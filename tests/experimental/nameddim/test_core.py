@@ -1,6 +1,6 @@
 import pytest
 
-from torchlinops.experimental.nameddim import Dimension, AnyDimension
+from torchlinops.experimental.nameddim import Dimension, AnyDimension, EllipsisDimension
 
 
 class TestDimension:
@@ -19,6 +19,9 @@ class TestDimension:
         b = Dimension("B")
         assert a.matches(a2)
         assert not a.matches(b)
+
+        assert a.adjoint() != a
+        assert a.adjoint() == a2.adjoint()
 
     def test_repr(self):
         m = Dimension("M")
@@ -69,3 +72,31 @@ class TestAnyDimension:
 
         _any = AnyDimension("B", prime=True)
         assert _any.__einops_repr__() == "any_B_p_any"
+
+
+class TestEllipsesDimension:
+    def test_matches(self):
+        _ellipsis = EllipsisDimension("")
+        assert _ellipsis.matches(Dimension("A"))
+        assert _ellipsis.matches(AnyDimension("A"))
+        assert _ellipsis.matches(None)
+        assert _ellipsis.matches(tuple())
+
+        assert _ellipsis.matches(EllipsisDimension("B"))
+
+    def test_repr(self):
+        _ellipsis = EllipsisDimension("")
+        assert str(_ellipsis) == "..."
+
+        _ellipsis = EllipsisDimension("A")
+        assert str(_ellipsis) == "A..."
+
+        _ellipsis = EllipsisDimension("A", prime=True)
+        assert str(_ellipsis) == "A'..."
+
+    def test_einops_repr(self):
+        _ellipsis = EllipsisDimension("")
+        assert _ellipsis.__einops_repr__() == "..."
+
+        _ellipsis = EllipsisDimension("asdf", prime=True)
+        assert _ellipsis.__einops_repr__() == "..."
