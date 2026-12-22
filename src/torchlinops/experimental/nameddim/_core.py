@@ -1,3 +1,4 @@
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from warnings import warn
 
@@ -6,7 +7,7 @@ import einops.parsing
 from ._matching import align
 
 
-@dataclass
+@dataclass(frozen=True)
 class Dimension:
     """A symbol representing some number of possibly anonymous dimensions.
 
@@ -53,7 +54,7 @@ class Dimension:
         return str(self)
 
 
-@dataclass
+@dataclass(frozen=True)
 class AnyDimension(Dimension):
     def matches(self, other: "Dimension | None") -> bool:
         return other is not None
@@ -69,7 +70,7 @@ class AnyDimension(Dimension):
         return "?"
 
 
-@dataclass
+@dataclass(frozen=True)
 class EllipsisDimension(Dimension):
     def __post_init__(self):
         pass  # Bypass check for warning because we have a special einops repr for ellipsis.
@@ -89,13 +90,40 @@ class EllipsisDimension(Dimension):
         return "*"
 
 
-def align_dimensions(a, b):
+@dataclass
+class Assignment:
+    a: Sequence
+    b: Sequence
+    a2b: Mapping | None
+    a2b_index: Mapping | None
+    b2a: Mapping | None
+    b2a_index: Mapping | None
+
+    def __reversed__(self):
+        return type(self)(
+            self.b, self.a, self.b2a, self.b2a_index, self.a2b, self.a2b_index
+        )
+
+    def __getitem__(self, ai) -> list | None:
+        """element of a -> list of elements of b"""
+        if self.a2b is None:
+            return None
+        return self.a2b.get(ai, [])
+
+    def itoi(self, i) -> list[int] | None:
+        """index into a -> list of indices into b"""
+        if self.a2b_index is None:
+            return None
+        return self.a2b_index.get(i, [])
+
+
+def align_dimensions(a, b) -> Assignment:
     a_with_wildcards = [format(ai, "align") for ai in a]
     b_with_wildcards = [format(bi, "align") for bi in b]
     a2b_index, b2a_index = align(a_with_wildcards, b_with_wildcards)
     a2b = _indexmap2valuemap(a, b, a2b_index)
     b2a = _indexmap2valuemap(b, a, b2a_index)
-    return a2b, b2a
+    return Assignment(a, b, a2b, a2b_index, b2a, b2a_index)
 
 
 def _indexmap2valuemap(a, b, a2b_index):

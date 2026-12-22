@@ -1,13 +1,5 @@
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-
-
-@dataclass
-class Assignment:
-    source: Sequence
-    target: Sequence
-    mapping_index: Mapping
+from collections.abc import Sequence
 
 
 def align(a, b):
