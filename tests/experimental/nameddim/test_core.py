@@ -100,3 +100,6 @@ class TestEllipsesDimension:
 
         _ellipsis = EllipsisDimension("asdf", prime=True)
         assert _ellipsis.__einops_repr__() == "..."
+
+
+class TestAlignDimensions: ...
