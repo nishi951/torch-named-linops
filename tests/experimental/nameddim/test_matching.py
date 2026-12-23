@@ -1,4 +1,9 @@
-from torchlinops.experimental.nameddim import align
+from torchlinops.experimental.nameddim import (
+    align,
+    symmetric_assignment_with_wildcards,
+    all_paths_recursive,
+    path2indexmap,
+)
 
 
 class TestAlign:
@@ -7,6 +12,7 @@ class TestAlign:
         b = ("a", "b", "c")
         assignment = align(a, b)
         assert assignment.a2b_index == assignment.b2a_index
+        assert assignment.a2b_index is not None
         assert (
             assignment.a2b_index[0] == [0]
             and assignment.a2b_index[1] == [1]
@@ -18,6 +24,7 @@ class TestAlign:
         b = ("a", "b", "?")
         assignment = align(a, b)
         assert assignment.a2b_index == assignment.b2a_index
+        assert assignment.a2b_index is not None
         assert (
             assignment.a2b_index[0] == [0]
             and assignment.a2b_index[1] == [1]
@@ -50,3 +57,33 @@ class TestAlign:
         b = ()
         assignment = align(a, b)
         assert assignment.a2b == {"*": []}
+
+        a = ("*", "a", "b")
+        b = ("*", "b")
+        assignment = align(a, b)
+        # First wildcard in `a` actually gets nothing
+        assert assignment.a2b is not None
+        assert assignment.a2b["*"] == []
+        # First wildcard in `b` just gets "a"
+        assert assignment.b2a is not None
+        assert assignment.b2a["*"] == ["a"]
+
+
+class TestAssignmentInternals:
+    def test_multipath(self):
+        a = ("a", "*", "*")
+        b = ("a", "b", "c")
+        ptrs = symmetric_assignment_with_wildcards(a, b)
+        all_paths = list(all_paths_recursive(ptrs, row=len(a), col=len(b)))
+
+        # First wildcard consumes (), ("b",), or ("b", "c")
+        all_index_maps_first_wildcard = {
+            tuple(path2indexmap(p, a, b)[0][1]) for p in all_paths
+        }
+        assert all_index_maps_first_wildcard == {(), (1,), (1, 2)}
+
+        # Second wildcard consumes (), ("c",), or ("b", "c")
+        all_index_maps_second_wildcard = {
+            tuple(path2indexmap(p, a, b)[0][2]) for p in all_paths
+        }
+        assert all_index_maps_second_wildcard == {(), (2,), (1, 2)}

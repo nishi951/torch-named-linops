@@ -1,6 +1,7 @@
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pprint import pprint
 
 
 @dataclass
@@ -11,10 +12,19 @@ class Assignment:
     a2b_index: Mapping | None
     b2a: Mapping | None
     b2a_index: Mapping | None
+    ptrs: list | None
+    best_path: list | None
 
     def __reversed__(self):
         return type(self)(
-            self.b, self.a, self.b2a, self.b2a_index, self.a2b, self.a2b_index
+            self.b,
+            self.a,
+            self.b2a,
+            self.b2a_index,
+            self.a2b,
+            self.a2b_index,
+            self.transpose_ptrs(self.ptrs),
+            self.transpose_path(self.best_path),
         )
 
     def __getitem__(self, ai) -> list | None:
@@ -29,6 +39,25 @@ class Assignment:
             return None
         return self.a2b_index.get(i, [])
 
+    @staticmethod
+    def transpose_ptrs(ptrs):
+        """Swap a and b"""
+        rows, cols = len(ptrs), len(ptrs[0])
+        new_rows, new_cols = cols, rows
+        new_ptrs = [[None for _ in range(new_cols)] for _ in range(new_rows)]
+        for i in range(rows):
+            for j in range(cols):
+                if ptrs[i][j] is not None:
+                    new_ptrs[j][i] = [(c, r) for r, c in ptrs[i][j]]
+        return new_ptrs
+
+    @staticmethod
+    def transpose_path(path):
+        return [(c, r) for (r, c) in path]
+
+    def pprint_ptrs(self):
+        pprint(self.ptrs)
+
 
 def align(a, b) -> Assignment:
     """
@@ -38,44 +67,28 @@ def align(a, b) -> Assignment:
     # Dimension.__format__(self, "s")
     a_with_wildcards = [format(ai, "s") for ai in a]
     b_with_wildcards = [format(bi, "s") for bi in b]
-    ptrs = _symmetric_assignment_with_wildcards(a_with_wildcards, b_with_wildcards)
+    ptrs = symmetric_assignment_with_wildcards(a_with_wildcards, b_with_wildcards)
     row, col = len(a), len(b)
 
-    # Enumerate all the usable paths through the DP solution with dfs
+    # Enumerate all the usable paths through the DP solution
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
     a2b, b2a = None, None
-    for path in _path_dfs_recursive(ptrs, row, col):
-        a2b_index, b2a_index = _path2indexmap(path, row, col)
+    for path in all_paths_recursive(ptrs, row, col):
+        a2b_index, b2a_index = path2indexmap(path, a_with_wildcards, b_with_wildcards)
         a2b_path = _indexmap2valuemap(a, b, a2b_index)
         b2a_path = _indexmap2valuemap(b, a, b2a_index)
         if a2b_path and b2a_path:
             a2b, b2a = a2b_path, b2a_path
+            best_path = path
             break  # Done
         elif (a2b_path and a2b is None) or (b2a_path and a2b is None and b2a is None):
             a2b, b2a = a2b_path, b2a_path
+            best_path = path
 
-    return Assignment(a, b, a2b, a2b_index, b2a, b2a_index)
-
-
-def _indexmap2valuemap(a, b, a2b_index) -> Mapping | None:
-    """Convert the index mapping to a mapping between actual values.
-
-    Returns
-    -------
-    Mapping | None
-        The mapping from values in `a` to values in `b`, or None if a consistent mapping isn't possible.
-    """
-    a2b = {}
-    for i, ai in enumerate(a):
-        bis = [b[j] for j in a2b_index[i]]
-        if ai in a2b and a2b[ai] != bis:
-            return None  # Fail to match
-        elif ai not in a2b:
-            a2b[ai] = bis
-    return a2b
+    return Assignment(a, b, a2b, a2b_index, b2a, b2a_index, ptrs, best_path)
 
 
-def _symmetric_assignment_with_wildcards(
+def symmetric_assignment_with_wildcards(
     a: Sequence,
     b: Sequence,
     single_wildcard: str = "?",
@@ -100,26 +113,23 @@ def _symmetric_assignment_with_wildcards(
             if ptrs[i - 1][j - 1] and (
                 a[i - 1] == multi_wildcard
                 or b[j - 1] == multi_wildcard
-                or a[i - 1] == b[j - 1]
                 or a[i - 1] == single_wildcard
                 or b[j - 1] == single_wildcard
+                or a[i - 1] == b[j - 1]
             ):
                 val.append((-1, -1))
-                # val = (-1, -1)
-            # else:
-            #     val = None
-            if ptrs[i - 1][j] and b[j - 1] == multi_wildcard:
+            # Consume a[i-1] wildcard emptily OR
+            # Consume a[i-1] with b[j-1] wildcard
+            if ptrs[i - 1][j] and (
+                a[i - 1] == multi_wildcard or b[j - 1] == multi_wildcard
+            ):
                 val.append((-1, 0))
-                # val = (-1, 0)
-            # else:
-            #     val = None
-            if ptrs[i][j - 1] and a[i - 1] == multi_wildcard:
+            # Consume b[i-1] wildcard emptily OR
+            # Consume b[i-1] with a[j-1] wildcard
+            if ptrs[i][j - 1] and (
+                b[j - 1] == multi_wildcard or a[i - 1] == multi_wildcard
+            ):
                 val.append((0, -1))
-            #     val = (0, -1)
-            # else:
-            #     val = None
-            # else:
-            #     val = None
             if len(val) == 0:
                 ptrs[i][j] = None
             else:
@@ -127,9 +137,10 @@ def _symmetric_assignment_with_wildcards(
     return ptrs
 
 
-def _path_dfs_recursive(ptrs, row, col, path=None):
+def all_paths_recursive(ptrs, row, col, path=None):
+    """Helper function for enumerating through all possible dynamic programming solutions."""
     if ptrs[row][col] is None:
-        raise ValueError(f"Recursive path dfs called with non-matching ptrs array.")
+        raise ValueError(f"No paths available for this ptrs array.")
     if path is None:
         path = []
     if row == 0 and col == 0:
@@ -140,36 +151,59 @@ def _path_dfs_recursive(ptrs, row, col, path=None):
         return None  # Should only happen 1 level of recursion deep
 
     for drow, dcol in val:
-        yield from _path_dfs_recursive(
+        yield from all_paths_recursive(
             ptrs, row + drow, col + dcol, path + [(drow, dcol)]
         )
 
 
-def _path2indexmap(path, row, col):
+def path2indexmap(path, a, b, multi_wildcard="*"):
+    """Convert a path through ptrs into a mapping from row to col indices and a mapping from col
+    to row indices."""
+    row, col = len(a), len(b)
     row2col = defaultdict(list)
     col2row = defaultdict(list)
     for drow, dcol in path:
-        if row > 0 and col > 0:  # Don't make changes for the last rows
+        # When row or col is 0, no additional matching occurs
+        if row == 0 or col == 0:
+            break
+        ai, bi = a[row - 1], b[col - 1]
+        if drow == -1 and dcol == -1:
             row2col[row - 1].insert(0, col - 1)
             col2row[col - 1].insert(0, row - 1)
+        elif drow == -1 and dcol == 0:
+            # The column is a wildcard and consumes the row (drow=-1)
+            if bi == multi_wildcard:
+                row2col[row - 1].insert(0, col - 1)
+                col2row[col - 1].insert(0, row - 1)
+            # The col is not a wildcard, and the row is a wildcard that didn't consume anything else
+            elif ai == multi_wildcard:
+                pass  # Redundant but illustrative
+        elif drow == 0 and dcol == -1:
+            # The row is a wildcard and consumes the column (dcol=-1)
+            if ai == multi_wildcard:
+                row2col[row - 1].insert(0, col - 1)
+                col2row[col - 1].insert(0, row - 1)
+            # The row is not a wildcard, and the column is a wildcard that didn't consume anything else
+            elif bi == multi_wildcard:
+                pass  # Redundant but illustrative
         row += drow
         col += dcol
     return row2col, col2row
 
 
-def _ptrs2indexmap(ptrs):
-    row2col = defaultdict(list)
-    col2row = defaultdict(list)
-    row, col = len(ptrs) - 1, len(ptrs[0]) - 1  # Start at the end
+def _indexmap2valuemap(a, b, a2b_index) -> Mapping | None:
+    """Convert the index mapping to a mapping between actual values.
 
-    while True:
-        if row == 0 and col == 0:
-            break
-        if ptrs[row][col] is None:
-            return None, None
-        drow, dcol = ptrs[row][col]
-        row2col[row - 1].insert(0, col - 1)
-        col2row[col - 1].insert(0, row - 1)
-        row += drow
-        col += dcol
-    return row2col, col2row
+    Returns
+    -------
+    Mapping | None
+        The mapping from values in `a` to values in `b`, or None if a consistent mapping isn't possible.
+    """
+    a2b = {}
+    for i, ai in enumerate(a):
+        bis = [b[j] for j in a2b_index[i]]
+        if ai in a2b and a2b[ai] != bis:
+            return None  # Fail to match
+        elif ai not in a2b:
+            a2b[ai] = bis
+    return a2b

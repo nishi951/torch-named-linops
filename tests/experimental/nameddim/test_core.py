@@ -6,6 +6,7 @@ from torchlinops.experimental.nameddim import (
     Dimension,
     AnyDimension,
     EllipsisDimension,
+    DimensionConversionError,
 )
 
 
@@ -154,3 +155,12 @@ def test_dimensions_anti_examples():
         shape = dimensions("C..")
     with pytest.raises(ValueError, match="token"):
         shape = dimensions("A'A")
+
+
+def test_from_str_errors():
+    with pytest.raises(DimensionConversionError):
+        Dimension.from_str("")
+    with pytest.raises(DimensionConversionError):
+        AnyDimension.from_str("(A")
+    with pytest.raises(DimensionConversionError):
+        EllipsisDimension.from_str("B..")

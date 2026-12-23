@@ -6,6 +6,10 @@ from warnings import warn
 import einops.parsing
 
 
+class DimensionConversionError(ValueError):
+    """Raised when a string cannot be converted to a Dimension."""
+
+
 def dimensions(s: str) -> tuple:
     """Parse a whitespace-delimited string of dimensions into a tuple.
 
@@ -18,12 +22,10 @@ def dimensions(s: str) -> tuple:
     for token in tokens:
         next_dim = None
         for cls in [Dimension, AnyDimension, EllipsisDimension]:
-            m = cls.regex.fullmatch(token)
-            if m:
-                name = str(m.group(1))
-                prime = len(m.group(2)) > 0
-                next_dim = cls(name, prime)
-                break
+            try:
+                next_dim = cls.from_str(token)
+            except DimensionConversionError:
+                pass
         if next_dim is None:
             raise ValueError(
                 f"Could not match a Dimension subclass to token '{token}' in input '{s}'"
@@ -58,6 +60,17 @@ class Dimension:
             warn(
                 f"Dimension named '{self.__einops_repr__()}' is not usable as an einops axis."
             )
+
+    @classmethod
+    def from_str(cls, s: str):
+        m = cls.regex.fullmatch(s.strip())
+        if m:
+            name = str(m.group(1))
+            prime = len(m.group(2)) > 0
+            return cls(name, prime)
+        raise DimensionConversionError(
+            f"Could not convert string '{s}' into {cls.__name__}"
+        )
 
     def matches(self, other: "Dimension | None") -> bool:
         if not other:
