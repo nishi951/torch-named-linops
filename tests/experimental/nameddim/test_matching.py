@@ -58,15 +58,28 @@ class TestAlign:
         assignment = align(a, b)
         assert assignment.a2b == {"*": []}
 
+    def test_score_fn(self):
         a = ("*", "a", "b")
         b = ("*", "b")
-        assignment = align(a, b)
-        # First wildcard in `a` actually gets nothing
+        # Score that rewards empty mappings
+        assignment = align(
+            a, b, score_fn=lambda m: -sum(len(v) > 0 for v in m.values())
+        )
+        # a's wildcard gets nothing
         assert assignment.a2b is not None
         assert assignment.a2b["*"] == []
         # First wildcard in `b` just gets "a"
         assert assignment.b2a is not None
         assert assignment.b2a["*"] == ["a"]
+
+        # Score that rewards nonempty mappings
+        assignment = align(a, b, score_fn=lambda m: sum(len(v) > 0 for v in m.values()))
+        # a's wildcard gets b's wildcard
+        assert assignment.a2b is not None
+        assert assignment.a2b["*"] == ["*"]
+        # b's wildcard gets first two elements of a
+        assert assignment.b2a is not None
+        assert assignment.b2a["*"] == ["*", "a"]
 
 
 class TestAssignmentInternals:

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pprint import pprint
 
@@ -59,10 +59,24 @@ class Assignment:
         pprint(self.ptrs)
 
 
-def align(a, b) -> Assignment:
+def align(a, b, score_fn: Callable[[Mapping], float | int] | None = None) -> Assignment:
     """
+    Parameters
+    ----------
+    a, b : Sequence
+        The sequences to align.
+    score_fn: Callable | None, default None
+        A function that takes a mapping from a to b and returns a score (higher is better)
+        for ranking the quality of the mapping.
+        Default score rewards fewer empty matches (i.e. penalizes wildcards matching nothing [])
+
+    Notes
+    -----
     a has priority by default, in terms of matching all of its values consistently.
+
     """
+    if score_fn is None:
+        score_fn = alignment_score
     # Hack: using the fact that format(str, "s") does nothing, while overriding
     # Dimension.__format__(self, "s")
     a_with_wildcards = [format(ai, "s") for ai in a]
@@ -72,20 +86,33 @@ def align(a, b) -> Assignment:
 
     # Enumerate all the usable paths through the DP solution
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
+    best_score = float("-inf")
     a2b, b2a = None, None
     for path in all_paths_recursive(ptrs, row, col):
         a2b_index, b2a_index = path2indexmap(path, a_with_wildcards, b_with_wildcards)
         a2b_path = _indexmap2valuemap(a, b, a2b_index)
         b2a_path = _indexmap2valuemap(b, a, b2a_index)
         if a2b_path and b2a_path:
-            a2b, b2a = a2b_path, b2a_path
-            best_path = path
-            break  # Done
+            score = score_fn(a2b_path) + score_fn(b2a_path)
+            if score > best_score:
+                a2b, b2a = a2b_path, b2a_path
+                best_path = path
+                best_score = score
         elif (a2b_path and a2b is None) or (b2a_path and a2b is None and b2a is None):
             a2b, b2a = a2b_path, b2a_path
             best_path = path
-
     return Assignment(a, b, a2b, a2b_index, b2a, b2a_index, ptrs, best_path)
+
+
+def alignment_score(a2b: Mapping):
+    """Score function for heuristically finding the best match.
+
+    Higher is better
+    """
+    score = 0
+    # Fewer empty lists is better
+    score += -sum(len(value) == 0 for value in a2b.values())
+    return score
 
 
 def symmetric_assignment_with_wildcards(
@@ -103,10 +130,15 @@ def symmetric_assignment_with_wildcards(
     ptrs = [[None for _ in range(len(b) + 1)] for _ in range(len(a) + 1)]
     # Base cases
     ptrs[0][0] = [(0, 0)]  # True (note that bool(tuple()) == False)
+    # Any number of multi_wildcards at the front can match a length-0 sequence
     for i in range(1, len(a) + 1):
-        ptrs[i][0] = [(-1, 0)] if a[0] == multi_wildcard else None
+        ptrs[i][0] = (
+            [(-1, 0)] if a[i - 1] == multi_wildcard and ptrs[i - 1][0] else None
+        )
     for j in range(1, len(b) + 1):
-        ptrs[0][j] = [(0, -1)] if b[0] == multi_wildcard else None
+        ptrs[0][j] = (
+            [(0, -1)] if b[j - 1] == multi_wildcard and ptrs[0][j - 1] else None
+        )
     for i in range(1, len(a) + 1):
         for j in range(1, len(b) + 1):
             val = []
