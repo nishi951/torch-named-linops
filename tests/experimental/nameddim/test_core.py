@@ -1,11 +1,11 @@
 import pytest
 
 from torchlinops.experimental.nameddim import (
+    align,
     dimensions,
     Dimension,
     AnyDimension,
     EllipsisDimension,
-    align_dimensions,
 )
 
 
@@ -112,14 +112,14 @@ class TestAlignDimensions:
     def test_align_simple(self):
         a = (Dimension("A"), Dimension("B"))
         b = (Dimension("A"), Dimension("B"))
-        assignment = align_dimensions(a, b)
+        assignment = align(a, b)
         assert assignment[Dimension("A")] == [Dimension("A")]
         assert assignment.itoi(1) == [1]
 
     def test_align_ellipsis(self):
         a = (Dimension("A"), Dimension("B"))
         b = (EllipsisDimension(),)
-        assignment = align_dimensions(a, b)
+        assignment = align(a, b)
         assert assignment[Dimension("A")] == [EllipsisDimension()]
         assert reversed(assignment).itoi(0) == [0, 1]
 

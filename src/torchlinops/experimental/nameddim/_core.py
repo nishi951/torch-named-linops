@@ -1,12 +1,9 @@
 import re
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 from warnings import warn
 
 import einops.parsing
-
-from ._matching import align
 
 
 def dimensions(s: str) -> tuple:
@@ -83,7 +80,7 @@ class Dimension:
     def __format__(self, spec):
         if spec == "einops":
             return self.__einops_repr__()
-        if spec == "align":
+        if spec == "s":
             return self.__align_repr__()
         return str(self)
 
@@ -126,57 +123,3 @@ class EllipsisDimension(Dimension):
 
     def __align_repr__(self):
         return "*"
-
-
-@dataclass
-class Assignment:
-    a: Sequence
-    b: Sequence
-    a2b: Mapping | None
-    a2b_index: Mapping | None
-    b2a: Mapping | None
-    b2a_index: Mapping | None
-
-    def __reversed__(self):
-        return type(self)(
-            self.b, self.a, self.b2a, self.b2a_index, self.a2b, self.a2b_index
-        )
-
-    def __getitem__(self, ai) -> list | None:
-        """element of a -> list of elements of b"""
-        if self.a2b is None:
-            return None
-        return self.a2b.get(ai, [])
-
-    def itoi(self, i) -> list[int] | None:
-        """index into a -> list of indices into b"""
-        if self.a2b_index is None:
-            return None
-        return self.a2b_index.get(i, [])
-
-
-def align_dimensions(a, b) -> Assignment:
-    a_with_wildcards = [format(ai, "align") for ai in a]
-    b_with_wildcards = [format(bi, "align") for bi in b]
-    a2b_index, b2a_index = align(a_with_wildcards, b_with_wildcards)
-    a2b = _indexmap2valuemap(a, b, a2b_index)
-    b2a = _indexmap2valuemap(b, a, b2a_index)
-    return Assignment(a, b, a2b, a2b_index, b2a, b2a_index)
-
-
-def _indexmap2valuemap(a, b, a2b_index) -> Mapping | None:
-    """Convert the index mapping to a mapping between actual values.
-
-    Returns
-    -------
-    Mapping | None
-        The mapping from values in `a` to values in `b`, or None if a consistent mapping isn't possible.
-    """
-    a2b = {}
-    for i, ai in enumerate(a):
-        bis = [b[j] for j in a2b_index[i]]
-        if ai in a2b and a2b[ai] != bis:
-            return None  # Fail to match
-        elif ai not in a2b:
-            a2b[ai] = bis
-    return a2b
