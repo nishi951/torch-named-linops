@@ -134,6 +134,7 @@ def _path_dfs_recursive(ptrs, row, col, path=None):
         path = []
     if row == 0 and col == 0:
         yield path
+        return
     val = ptrs[row][col]
     if val is None:
         return None  # Should only happen 1 level of recursion deep
@@ -148,8 +149,9 @@ def _path2indexmap(path, row, col):
     row2col = defaultdict(list)
     col2row = defaultdict(list)
     for drow, dcol in path:
-        row2col[row - 1].insert(0, col - 1)
-        col2row[col - 1].insert(0, row - 1)
+        if row > 0 and col > 0:  # Don't make changes for the last rows
+            row2col[row - 1].insert(0, col - 1)
+            col2row[col - 1].insert(0, row - 1)
         row += drow
         col += dcol
     return row2col, col2row
