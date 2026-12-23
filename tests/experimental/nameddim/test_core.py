@@ -1,6 +1,7 @@
 import pytest
 
 from torchlinops.experimental.nameddim import (
+    dimensions,
     Dimension,
     AnyDimension,
     EllipsisDimension,
@@ -121,3 +122,35 @@ class TestAlignDimensions:
         assignment = align_dimensions(a, b)
         assert assignment[Dimension("A")] == [EllipsisDimension()]
         assert reversed(assignment).itoi(0) == [0, 1]
+
+
+def test_dimensions():
+    shape = dimensions("A B C")
+    assert shape[0] == Dimension("A")
+
+    shape = dimensions("A' B' C'")
+    assert shape[1] == Dimension("B", prime=True)
+
+    shape = dimensions("(A') (B)")
+    assert shape[0] == AnyDimension("A", prime=True)
+    assert shape[1] == AnyDimension("B")
+
+    shape = dimensions("A... B...")
+    assert shape[0] == EllipsisDimension("A")
+    assert shape[1] == EllipsisDimension("B")
+
+    shape = dimensions("")
+    assert shape == ()
+
+
+def test_dimensions_anti_examples():
+    with pytest.raises(ValueError, match="token"):
+        shape = dimensions("A!")
+    with pytest.raises(ValueError, match="token"):
+        shape = dimensions("-")
+    with pytest.raises(ValueError, match="token"):
+        shape = dimensions("''''")
+    with pytest.raises(ValueError, match="token"):
+        shape = dimensions("C..")
+    with pytest.raises(ValueError, match="token"):
+        shape = dimensions("A'A")

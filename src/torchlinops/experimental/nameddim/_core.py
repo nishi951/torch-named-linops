@@ -1,10 +1,42 @@
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import ClassVar
 from warnings import warn
 
 import einops.parsing
 
 from ._matching import align
+
+
+def dimensions(s: str) -> tuple:
+    """Parse a whitespace-delimited string of dimensions into a tuple.
+
+    Loosely inspired by sympy's Symbol class and symbols() function
+    """
+    tokens = s.split()
+    output = []
+    if len(tokens) == 0:
+        return ()
+    for token in tokens:
+        next_dim = None
+        for cls in [Dimension, AnyDimension, EllipsisDimension]:
+            m = cls.regex.fullmatch(token)
+            if m:
+                name = str(m.group(1))
+                prime = len(m.group(2)) > 0
+                next_dim = cls(name, prime)
+                break
+        if next_dim is None:
+            raise ValueError(
+                f"Could not match a Dimension subclass to token '{token}' in input '{s}'"
+            )
+        output.append(next_dim)
+    return tuple(output)
+
+
+# Shorthand
+dims = dimensions
 
 
 @dataclass(frozen=True)
@@ -16,11 +48,13 @@ class Dimension:
     name : str
         The base name of the dimension (e.g. ``'A'``, ``'Nx'``).
     prime : bool
-        A boolean flag corresponding for the adjoint dimension.
+        A boolean flag, used for toggling the adjoint dimension name.
     """
 
     name: str = ""
     prime: bool = False
+
+    regex: ClassVar = re.compile(r"([A-Za-z0-9_]+)('?)")
 
     def __post_init__(self):
         if not einops.parsing.ParsedExpression.check_axis_name(self.__einops_repr__()):
@@ -56,6 +90,8 @@ class Dimension:
 
 @dataclass(frozen=True)
 class AnyDimension(Dimension):
+    regex: ClassVar = re.compile(r"\(([A-Za-z0-9]+)('?)\)")
+
     def matches(self, other: "Dimension | None") -> bool:
         return other is not None
 
@@ -72,6 +108,8 @@ class AnyDimension(Dimension):
 
 @dataclass(frozen=True)
 class EllipsisDimension(Dimension):
+    regex: ClassVar = re.compile(r"([A-Za-z0-9]+)('?)\.{3}")
+
     def __post_init__(self):
         pass  # Bypass check for warning because we have a special einops repr for ellipsis.
 
@@ -126,7 +164,14 @@ def align_dimensions(a, b) -> Assignment:
     return Assignment(a, b, a2b, a2b_index, b2a, b2a_index)
 
 
-def _indexmap2valuemap(a, b, a2b_index):
+def _indexmap2valuemap(a, b, a2b_index) -> Mapping | None:
+    """Convert the index mapping to a mapping between actual values.
+
+    Returns
+    -------
+    Mapping | None
+        The mapping from values in `a` to values in `b`, or None if a consistent mapping isn't possible.
+    """
     a2b = {}
     for i, ai in enumerate(a):
         bis = [b[j] for j in a2b_index[i]]
