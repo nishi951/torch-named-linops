@@ -93,7 +93,7 @@ class Dimension:
     def __format__(self, spec):
         if spec == "einops":
             return self.__einops_repr__()
-        if spec == "s":
+        if spec == "align":
             return self.__align_repr__()
         return str(self)
 

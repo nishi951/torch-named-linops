@@ -77,10 +77,8 @@ def align(a, b, score_fn: Callable[[Mapping], float | int] | None = None) -> Ass
     """
     if score_fn is None:
         score_fn = alignment_score
-    # Hack: using the fact that format(str, "s") does nothing, while overriding
-    # Dimension.__format__(self, "s")
-    a_with_wildcards = [format(ai, "s") for ai in a]
-    b_with_wildcards = [format(bi, "s") for bi in b]
+    a_with_wildcards = [ai if isinstance(ai, str) else format(ai, "align") for ai in a]
+    b_with_wildcards = [bi if isinstance(bi, str) else format(bi, "align") for bi in b]
     ptrs = symmetric_assignment_with_wildcards(a_with_wildcards, b_with_wildcards)
     row, col = len(a), len(b)
 
