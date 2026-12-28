@@ -54,6 +54,7 @@ class TestDimension:
         assert format(A1) == "A1'"
         assert format(A1, "einops") == "A1_p"
         assert format(A1, "align") == "A1'"
+        assert format(A1, "align_free") == "?"
 
 
 class TestAnyDimension:
@@ -88,6 +89,10 @@ class TestAnyDimension:
         _any = AnyDimension("A")
         assert _any.__align_repr__() == "?"
 
+    def test_align_free_repr(self):
+        _any = AnyDimension("A")
+        assert _any.__align_free_repr__() == "?"
+
 
 class TestEllipsesDimension:
     def test_matches(self):
@@ -119,6 +124,10 @@ class TestEllipsesDimension:
     def test_align_repr(self):
         _ellipsis = EllipsisDimension("asdf", prime=True)
         assert _ellipsis.__align_repr__() == "*"
+
+    def test_align_free_repr(self):
+        _ellipsis = EllipsisDimension("asdf", prime=True)
+        assert _ellipsis.__align_free_repr__() == "*"
 
 
 class TestAlignDimensions:

@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 
 from ._core import Dimension, EllipsisDimension
+from ._matching import align
 from .multi_collection import MultiCollection
 
 
@@ -33,9 +34,17 @@ class Shape:
     def ishape(self) -> tuple[Dimension, ...]:
         return self.collection["ishape"]
 
+    @ishape.setter
+    def ishape(self, new_ishape):
+        self.update("ishape", new_ishape)
+
     @property
     def oshape(self) -> tuple[Dimension, ...]:
         return self.collection["oshape"]
+
+    @oshape.setter
+    def oshape(self, new_oshape):
+        self.update("oshape", new_oshape)
 
     @property
     def other_shapes(self) -> dict:
@@ -48,6 +57,39 @@ class Shape:
             for k in collection.keys()  # noqa: SIM118
             if k not in ("ishape", "oshape")
         }
+
+    def update(self, key, new_value):
+        if key not in self.collection:
+            raise KeyError(f"Shape key {key} not found in Shape `{self}`")
+
+        orig_value = self.collection[key]
+        if not (
+            isinstance(orig_value, type(new_value))
+            or isinstance(new_value, type(orig_value))
+        ):
+            raise TypeError(
+                f"Must update with similarly-typed object but got orig: {type(orig_value)} and new: {type(new_value)}"
+            )
+
+        if isinstance(new_value, (tuple, list)):
+            self.align_and_update_shape(orig_value, new_value)
+        elif isinstance(new_value, Dimension):
+            self.collection.update_value(orig_value, new_value)
+        else:
+            raise NotImplementedError(
+                f"shape.update not yet implemented for new_value type {type(new_value)}"
+            )
+
+    def align_and_update_shape(
+        self, orig_value: tuple[Dimension, ...], new_value: tuple[Dimension, ...]
+    ):
+        assignment = align(orig_value, new_value, fspec="align_free")
+        if assignment.a2b is None:
+            raise RuntimeError(
+                f"Could not fully align original value {orig_value} with new value {new_value}."
+            )
+        for orig_dim, new_dims in assignment.a2b.items():
+            self.collection.update_value_with_values(orig_dim, new_dims)
 
     def adjoint(self):
         coll = deepcopy(self.collection)

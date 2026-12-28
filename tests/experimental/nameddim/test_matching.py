@@ -1,6 +1,8 @@
+import pytest
 from torchlinops.experimental.nameddim import (
     align,
     symmetric_assignment_with_wildcards,
+    SymmetricAlignmentError,
     all_paths_recursive,
     path2indexmap,
 )
@@ -45,12 +47,17 @@ class TestAlign:
         assert assignment.a2b is not None
         assert assignment.a2b["a"] == ["*"]
 
-    def test_impossible_assignment(self):
+    def test_alignment_failure(self):
+        with pytest.raises(SymmetricAlignmentError, match="aligned"):
+            align(("A", "B"), ("A", "C"))
+
+    def test_impossible_wildcard_assignment(self):
         a = ("a", "a", "a")
         b = ("*", "*")
         assignment = align(a, b)
         # Can't assign the '*' on the b side consistently.
         assert assignment.b2a is None
+        assert reversed(assignment)["*"] is None
 
     def test_edge_cases(self):
         a = ("*",)

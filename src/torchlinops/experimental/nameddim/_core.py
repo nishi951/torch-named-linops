@@ -90,11 +90,17 @@ class Dimension:
         """For alignment (edit distance algorithm)"""
         return str(self)
 
+    def __align_free_repr__(self):
+        """For alignment (edit distance algorithm) with more permissive restrictions."""
+        return "?"
+
     def __format__(self, spec):
         if spec == "einops":
             return self.__einops_repr__()
         if spec == "align":
             return self.__align_repr__()
+        if spec == "align_free":
+            return self.__align_free_repr__()
         return str(self)
 
 
@@ -114,6 +120,9 @@ class AnyDimension(Dimension):
 
     def __align_repr__(self):
         return "?"
+
+    def __align_free_repr__(self):
+        return self.__align_repr__()
 
 
 @dataclass(frozen=True)
@@ -136,3 +145,6 @@ class EllipsisDimension(Dimension):
 
     def __align_repr__(self):
         return "*"
+
+    def __align_free_repr__(self):
+        return self.__align_repr__()

@@ -59,7 +59,12 @@ class Assignment:
         pprint(self.ptrs)
 
 
-def align(a, b, score_fn: Callable[[Mapping], float | int] | None = None) -> Assignment:
+def align(
+    a: Sequence,
+    b: Sequence,
+    score_fn: Callable[[Mapping], float | int] | None = None,
+    fspec="align",
+) -> Assignment:
     """
     Parameters
     ----------
@@ -77,8 +82,8 @@ def align(a, b, score_fn: Callable[[Mapping], float | int] | None = None) -> Ass
     """
     if score_fn is None:
         score_fn = alignment_score
-    a_with_wildcards = [ai if isinstance(ai, str) else format(ai, "align") for ai in a]
-    b_with_wildcards = [bi if isinstance(bi, str) else format(bi, "align") for bi in b]
+    a_with_wildcards = [ai if isinstance(ai, str) else format(ai, fspec) for ai in a]
+    b_with_wildcards = [bi if isinstance(bi, str) else format(bi, fspec) for bi in b]
     ptrs = symmetric_assignment_with_wildcards(a_with_wildcards, b_with_wildcards)
     row, col = len(a), len(b)
 
@@ -86,19 +91,27 @@ def align(a, b, score_fn: Callable[[Mapping], float | int] | None = None) -> Ass
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
     best_score = float("-inf")
     a2b, b2a = None, None
-    for path in all_paths_recursive(ptrs, row, col):
-        a2b_index, b2a_index = path2indexmap(path, a_with_wildcards, b_with_wildcards)
-        a2b_path = _indexmap2valuemap(a, b, a2b_index)
-        b2a_path = _indexmap2valuemap(b, a, b2a_index)
-        if a2b_path and b2a_path:
-            score = score_fn(a2b_path) + score_fn(b2a_path)
-            if score > best_score:
+    try:
+        for path in all_paths_recursive(ptrs, row, col):
+            a2b_index, b2a_index = path2indexmap(
+                path, a_with_wildcards, b_with_wildcards
+            )
+            a2b_path = _indexmap2valuemap(a, b, a2b_index)
+            b2a_path = _indexmap2valuemap(b, a, b2a_index)
+            if a2b_path and b2a_path:
+                score = score_fn(a2b_path) + score_fn(b2a_path)
+                if score > best_score:
+                    a2b, b2a = a2b_path, b2a_path
+                    best_path = path
+                    best_score = score
+            elif (a2b_path and a2b is None) or (
+                b2a_path and a2b is None and b2a is None
+            ):
                 a2b, b2a = a2b_path, b2a_path
                 best_path = path
-                best_score = score
-        elif (a2b_path and a2b is None) or (b2a_path and a2b is None and b2a is None):
-            a2b, b2a = a2b_path, b2a_path
-            best_path = path
+    except SymmetricAlignmentError as e:
+        raise SymmetricAlignmentError(f"Inputs {a} and {b} could not be aligned") from e
+
     return Assignment(a, b, a2b, a2b_index, b2a, b2a_index, ptrs, best_path)
 
 
@@ -167,18 +180,20 @@ def symmetric_assignment_with_wildcards(
     return ptrs
 
 
+class SymmetricAlignmentError(ValueError):
+    """Thrown when no paths can be found for a particular alignment."""
+
+
 def all_paths_recursive(ptrs, row, col, path=None):
     """Helper function for enumerating through all possible dynamic programming solutions."""
     if ptrs[row][col] is None:
-        raise ValueError(f"No paths available for this ptrs array.")
+        raise SymmetricAlignmentError(f"No paths available for this ptrs array.")
     if path is None:
         path = []
     if row == 0 and col == 0:
         yield path
         return
     val = ptrs[row][col]
-    if val is None:
-        return None  # Should only happen 1 level of recursion deep
 
     for drow, dcol in val:
         yield from all_paths_recursive(
@@ -205,7 +220,7 @@ def path2indexmap(path, a, b, multi_wildcard="*"):
             if bi == multi_wildcard:
                 row2col[row - 1].insert(0, col - 1)
                 col2row[col - 1].insert(0, row - 1)
-            # The col is not a wildcard, and the row is a wildcard that didn't consume anything else
+            # The col is not a wildcard (so it doesn't consume anything), and the row is a wildcard that didn't consume anything else
             elif ai == multi_wildcard:
                 pass  # Redundant but illustrative
         elif drow == 0 and dcol == -1:
@@ -213,7 +228,7 @@ def path2indexmap(path, a, b, multi_wildcard="*"):
             if ai == multi_wildcard:
                 row2col[row - 1].insert(0, col - 1)
                 col2row[col - 1].insert(0, row - 1)
-            # The row is not a wildcard, and the column is a wildcard that didn't consume anything else
+            # The row is not a wildcard (so it doesn't consume anything), and the column is a wildcard that didn't consume anything else
             elif bi == multi_wildcard:
                 pass  # Redundant but illustrative
         row += drow

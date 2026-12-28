@@ -65,6 +65,11 @@ class IndexedSet:
     def __repr__(self):
         return f"IndexedSet({self._items})"
 
+    def __eq__(self, other):
+        if not isinstance(other, type(self)):
+            return False
+        return self._items == other._items
+
 
 @dataclass
 class MultiCollection[T]:
@@ -122,7 +127,7 @@ class MultiCollection[T]:
     def update_value_with_values(self, value, new_values: list):
         """Update a single value with a list of values."""
         if value not in self.values:
-            raise ValueError(
+            raise KeyError(
                 f"Attempted to replace {value} with {new_values} but was not found in {self.values}"
             )
         # 1. Delete the old value
@@ -201,6 +206,9 @@ class MultiCollection[T]:
         elif isinstance(data, (tuple, list)):
             return type(data)(self.values[i] for i in self.index[key])
         return self.values[self.index[key]]
+
+    def __contains__(self, key):
+        return key in self.index
 
     def keys(self):
         return self.index.keys()

@@ -1,3 +1,4 @@
+import pytest
 from torchlinops.experimental.nameddim import Shape, dimensions, Dimension
 
 
@@ -68,3 +69,41 @@ class TestShape:
         shape = Shape(dimensions("A B C"))
         shapeN = shape.N
         assert shapeN == shape
+
+    def test_update_basic(self):
+        shape = Shape(
+            dimensions("A B C"),
+            dimensions("A D E"),
+            another_shape={Dimension("B"): 6, Dimension("E"): 7},
+            yet_another_shape=(dimensions("... B")),
+            lone_dim=Dimension("E"),
+        )
+
+        shape.ishape = dimensions("A F G")
+        assert shape.ishape == dimensions("A F G")
+        assert shape["another_shape"] == {Dimension("F"): 6, Dimension("E"): 7}
+        assert shape["yet_another_shape"] == dimensions("... F")
+
+        shape.update("lone_dim", Dimension("G"))
+        assert shape["lone_dim"] == Dimension("G")
+        assert shape.oshape == dimensions("A D G")
+
+        shape.oshape = dimensions("A A A")
+        assert shape.oshape == dimensions("A A A")
+        assert shape["lone_dim"] == Dimension("A")
+        assert shape["another_shape"][Dimension("A")] == 7
+
+    def test_errors(self):
+        shape = Shape(
+            dimensions("A B C"),
+            dimensions("A D E"),
+            another_shape={Dimension("B"): 6, Dimension("E"): 7},
+            yet_another_shape=(dimensions("... B")),
+            lone_dim=Dimension("E"),
+        )
+        with pytest.raises(KeyError, match="Shape"):
+            shape.update("blarg", (1, 2, 3))
+        with pytest.raises(TypeError, match="typed"):
+            shape.update("ishape", Dimension("Q"))
+        with pytest.raises(RuntimeError, match="align"):
+            shape.align_and_update_shape(("*", "*"), ("A", "A", "A"))
