@@ -17,13 +17,24 @@ class IndexedSet:
             return len(self._items) - 1
         return self._index_map[item]
 
+    def extend(self, items: list) -> list[int]:
+        """Convenience function for adding several items at once."""
+        return [self.add(item) for item in items]
+
     def index(self, item) -> int:
         return self._index_map[item]  # O(1) reverse lookup
 
-    def delete(self, item) -> bool:
-        """Removes an item in O(1) time. Returns True if removed, False if not found."""
+    def delete(self, item) -> int | None:
+        """Removes an item in O(1) time.
+
+        Returns
+        -------
+        int | None
+            If the item is not in the set, returns None
+            Otherwise, returns the index of the item removed from the set
+        """
         if item not in self._index_map:
-            return False
+            return
 
         # 1. Get the index of the item to remove and the last item in the list
         idx_to_remove = self._index_map[item]
@@ -37,13 +48,13 @@ class IndexedSet:
         self._items.pop()
         del self._index_map[item]
 
-        return True
+        return idx_to_remove
 
     def __getitem__(self, idx):
         return self._items[idx]  # O(1) index-based lookup
 
-    def __setitem__(self, idx, value):
-        self._items[idx] = value
+    def __iter__(self):
+        return iter(self._items)
 
     def __contains__(self, item):
         return item in self._index_map  # O(1) membership check
@@ -62,7 +73,7 @@ class MultiCollection[T]:
     values: IndexedSet = field(default_factory=IndexedSet)
     used_by: defaultdict = field(default_factory=lambda: defaultdict(set))
 
-    def add(self, key: str, data: tuple | list | Mapping | type[T]):
+    def add(self, key: str, data: tuple | list | Mapping | T):
         """Add a new key -> value mapping to the index."""
         if key in self.index:
             raise ValueError(f"{key} already in index of shape: {self}")
@@ -92,44 +103,73 @@ class MultiCollection[T]:
             self.used_by[i].add(key)
         self.index[key] = {self.values.index(d): v for d, v in data.items()}
 
-    def update(self, value, new_value):
+    def update_value(self, value, new_value):
+        """Update a single value with another single value."""
+        if value == new_value:
+            return
+        if isinstance(new_value, (list, tuple)):
+            raise TypeError(
+                f"Cannot update singleton value {value} with list of new values {new_value}"
+            )
+        self.update_value_with_values(value, [new_value])
+
+    def update_value_with_values(self, value, new_values: list):
+        """Update a single value with a list of values."""
         if value not in self.values:
             raise ValueError(
-                f"Attempted to replace {value} with {new_value} but {value} not found in {self.values}"
+                f"Attempted to replace {value} with {new_values} but was not found in {self.values}"
             )
-        if isinstance(new_value, (tuple, list)):
-            if len(new_value) > 1:
-                self._update_multiple(value, new_value)
-            elif len(new_value) == 1:
-                self._update_inplace(value, new_value[0])
-            else:
-                raise ValueError(
-                    f"Cannot update value {value} with length-zero sequence."
-                )
-        else:
-            self._update_inplace(value, new_value)
+        # 1. Delete the old value
+        old_idx = self.values.delete(value)
+        deleted_idx = len(self.values)  # self.values got shorter by 1
+        # 2. if any index was has changed, swap it with the old one
+        if old_idx != deleted_idx:
+            self._swap_idxs(old_idx, deleted_idx)
 
-    def _update_inplace(self, value, new_value):
-        """Leverages the indexing to avoid effort."""
-        i = self.values.index(value)
-        self.values[i] = new_value  # in-place replacement
+        # 3. Add the new_value(s)
+        new_idxs = self.values.extend(new_values)
+        # 4. Update all deleted_idx entries (which were formerly old_idx) to the new_idxs
+        self._update_multiple_idxs(deleted_idx, new_idxs)
 
-    def _update_multiple(self, value, new_values):
-        idx = self.values.index(value)
-        new_idxs = [self.values.add(new_value) for new_value in new_values]
-        for key in self.used_by[idx]:
+    def _swap_idxs(self, idx1, idx2):
+        """Update all usages of `idx1` to be `idx2` and vice versa."""
+        temp_idx = -1  # Should never be used
+        # idx2 -> temp
+        self._update_multiple_idxs(idx2, [temp_idx])
+        # idx1 -> idx2
+        self._update_multiple_idxs(idx1, [idx2])
+        # temp -> idx1
+        self._update_multiple_idxs(temp_idx, [idx1])
+
+    def _update_multiple_idxs(self, idx, new_idxs):
+        """Update all locations where `idx` is used to contain `new_idxs` instead.
+
+        Parameters
+        ----------
+        idx : int
+        new_idxs : list[int]
+
+        """
+        keys = self.used_by[idx]
+        del self.used_by[idx]
+        for key in keys:
             data = self.index[key]
             if isinstance(data, (tuple, list)):
                 self._update_multiple_sequence(key, data, idx, new_idxs)
             elif isinstance(data, Mapping):
                 self._update_multiple_mapping(key, data, idx, new_idxs)
-            elif isinstance(data, self.value_type):
+            elif isinstance(data, int):
                 self._update_multiple_value(key, data, idx, new_idxs)
             else:
                 raise TypeError(f"Unknown type {type(data)}")
+            for i in new_idxs:
+                self.used_by[i].add(key)
 
     def _update_multiple_value(self, key, _data: type[T], _idx, new_idxs):
-        self.index[key] = new_idxs
+        if len(new_idxs) == 1:
+            self.index[key] = new_idxs[0]
+        else:
+            self.index[key] = new_idxs
 
     def _update_multiple_sequence(self, key, data: list | tuple, idx, new_idxs):
         orig_type = type(data)
