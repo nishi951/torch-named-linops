@@ -202,6 +202,9 @@ class MultiCollection[T]:
             return type(data)(self.values[i] for i in self.index[key])
         return self.values[self.index[key]]
 
+    def keys(self):
+        return self.index.keys()
+
     def __repr__(self):
         return (
             str(type(self).__name__)
