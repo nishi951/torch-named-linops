@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 
@@ -84,24 +84,30 @@ class MultiCollection[T]:
         elif isinstance(data, self.value_type):
             self._add_value(key, data)
         else:
-            raise TypeError(f"Unknown type {type(data)}")
+            raise TypeError(
+                f"{self} expected type `{self.value_type.__name__}` but found type `{type(data).__name__}` instead."
+            )
 
-    def _add_value(self, key: str, data):
-        i = self.values.add(data)
-        self.index[key] = i
-        self.used_by[i].add(key)
+    def _add_value(self, key: str, data: T):
+        self._add_all_values_for_key(key, [data])
+        self.index[key] = self.values.index(data)
 
     def _add_sequence(self, key: str, data: tuple | list):
-        for d in data:
-            i = self.values.add(d)
-            self.used_by[i].add(key)
+        self._add_all_values_for_key(key, data)
         self.index[key] = type(data)(self.values.index(d) for d in data)
 
     def _add_mapping(self, key, data):
+        self._add_all_values_for_key(key, data)
+        self.index[key] = {self.values.index(d): v for d, v in data.items()}
+
+    def _add_all_values_for_key(self, key, data: Iterable):
         for d in data:
+            if not isinstance(d, self.value_type):
+                raise TypeError(
+                    f"{self} expected type `{self.value_type.__name__}` but found type `{type(data).__name__}` instead."
+                )
             i = self.values.add(d)
             self.used_by[i].add(key)
-        self.index[key] = {self.values.index(d): v for d, v in data.items()}
 
     def update_value(self, value, new_value):
         """Update a single value with another single value."""
@@ -195,3 +201,13 @@ class MultiCollection[T]:
         elif isinstance(data, (tuple, list)):
             return type(data)(self.values[i] for i in self.index[key])
         return self.values[self.index[key]]
+
+    def __repr__(self):
+        return (
+            str(type(self).__name__)
+            + "["
+            + str(self.value_type.__name__)
+            + "]("
+            + ", ".join(f"{key}={self[key]}" for key in self.index)
+            + ")"
+        )
