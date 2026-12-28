@@ -107,7 +107,7 @@ class MultiCollection[T]:
         """Update a single value with another single value."""
         if value == new_value:
             return
-        if isinstance(new_value, (list, tuple)):
+        if isinstance(new_value, (tuple, list)):
             raise TypeError(
                 f"Cannot update singleton value {value} with list of new values {new_value}"
             )
@@ -192,6 +192,6 @@ class MultiCollection[T]:
         data = self.index[key]
         if isinstance(data, Mapping):
             return {self.values[k]: v for k, v in data.items()}
-        elif isinstance(data, tuple):
-            return tuple(self.values[i] for i in self.index[key])
+        elif isinstance(data, (tuple, list)):
+            return type(data)(self.values[i] for i in self.index[key])
         return self.values[self.index[key]]

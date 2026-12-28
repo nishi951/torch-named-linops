@@ -58,6 +58,23 @@ class TestMultiCollection:
             2: set(("foo", "bar")),
         }
 
+        coll.update_value_with_values("a", ["b", "c"])
+        assert coll["foo"] == ("b", "c", "b", "c", "f", "g")
+        assert coll["baz"] == {"b": "other_thing", "c": "other_thing"}
+
+    def test_list_vs_tuple(self):
+        coll = MultiCollection(str)
+        coll.add("foo", ["a", "b", "c"])
+        coll.add("bar", ("a", "b", "c"))
+
+        assert isinstance(coll["foo"], list)
+        assert isinstance(coll["bar"], tuple)
+
+        coll.update_value("b", "d")
+        assert isinstance(coll["foo"], list)
+        assert isinstance(coll["bar"], tuple)
+        assert coll["bar"] == tuple(coll["foo"])
+
     def test_identity_update(self):
         coll = MultiCollection(str)
         coll.add("foo", ("a", "b", "c"))
