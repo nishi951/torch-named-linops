@@ -100,7 +100,7 @@ class Dimension:
 
 @dataclass(frozen=True)
 class AnyDimension(Dimension):
-    regex: ClassVar = re.compile(r"\(([A-Za-z0-9]+)('?)\)")
+    regex: ClassVar = re.compile(r"\(([A-Za-z0-9]*)('?)\)")
 
     def matches(self, other: "Dimension | None") -> bool:
         return other is not None
@@ -118,7 +118,7 @@ class AnyDimension(Dimension):
 
 @dataclass(frozen=True)
 class EllipsisDimension(Dimension):
-    regex: ClassVar = re.compile(r"([A-Za-z0-9]+)('?)\.{3}")
+    regex: ClassVar = re.compile(r"([A-Za-z0-9]*)('?)\.{3}")
 
     def __post_init__(self):
         pass  # Bypass check for warning because we have a special einops repr for ellipsis.

@@ -30,6 +30,8 @@ class TestDimension:
         assert a.adjoint() != a
         assert a.adjoint() == a2.adjoint()
 
+        assert not a.matches(None)
+
     def test_repr(self):
         m = Dimension("M")
         mprime = m.adjoint()
@@ -49,7 +51,9 @@ class TestDimension:
     def test_format(self):
         A1 = Dimension("A1", prime=True)
 
+        assert format(A1) == "A1'"
         assert format(A1, "einops") == "A1_p"
+        assert format(A1, "align") == "A1'"
 
 
 class TestAnyDimension:
@@ -80,6 +84,10 @@ class TestAnyDimension:
         _any = AnyDimension("B", prime=True)
         assert _any.__einops_repr__() == "any_B_p_any"
 
+    def test_align_repr(self):
+        _any = AnyDimension("A")
+        assert _any.__align_repr__() == "?"
+
 
 class TestEllipsesDimension:
     def test_matches(self):
@@ -107,6 +115,10 @@ class TestEllipsesDimension:
 
         _ellipsis = EllipsisDimension("asdf", prime=True)
         assert _ellipsis.__einops_repr__() == "..."
+
+    def test_align_repr(self):
+        _ellipsis = EllipsisDimension("asdf", prime=True)
+        assert _ellipsis.__align_repr__() == "*"
 
 
 class TestAlignDimensions:
@@ -142,6 +154,14 @@ def test_dimensions():
 
     shape = dimensions("")
     assert shape == ()
+
+
+def test_any_and_ellipses_with_empty_name():
+    shape = dimensions("...")
+    assert shape[0] == EllipsisDimension()
+
+    shape = dimensions("()")
+    assert shape[0] == AnyDimension()
 
 
 def test_dimensions_anti_examples():

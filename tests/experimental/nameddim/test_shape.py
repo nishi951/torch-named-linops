@@ -28,6 +28,11 @@ class TestShape:
             Dimension("E", prime=True): 4,
         }
 
+        assert shape["ishape"] == shape.ishape
+        assert str(shape.ishape) in str(shape) and str(shape.oshape) in str(shape)
+        assert shape != "A B C"
+        assert shape != ("A", "B", "C")
+
     def test_adjoint_diagonal(self):
         # Diagonal
         shape = Shape(dimensions("A B C"))
@@ -44,6 +49,7 @@ class TestShape:
             dimensions("A B C"),
             dimensions("A D E"),
             another_shape={Dimension("B"): 6, Dimension("E"): 7},
+            yet_another_shape=(dimensions("... B")),
         )
         shapeN = shape.N
 
@@ -56,6 +62,7 @@ class TestShape:
             Dimension("B", prime=True): 6,
             Dimension("E"): 7,
         }
+        assert shapeN.other_shapes["yet_another_shape"] == dimensions("... B")
 
     def test_normal_diagonal(self):
         shape = Shape(dimensions("A B C"))
