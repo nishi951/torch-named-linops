@@ -3,6 +3,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pprint import pprint
 
+__all__ = [
+    "Assignment",
+    "SymmetricAlignmentError",
+    "align",
+    "all_paths_recursive",
+    "path2indexmap",
+    "symmetric_assignment_with_wildcards",
+]
+
 
 @dataclass
 class Assignment:
@@ -90,7 +99,8 @@ def align(
     # Enumerate all the usable paths through the DP solution
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
     best_score = float("-inf")
-    a2b, b2a = None, None
+    best_a2b, best_b2a = None, None
+    best_a2b_index, best_b2a_index = None, None
     try:
         for path in all_paths_recursive(ptrs, row, col):
             a2b_index, b2a_index = path2indexmap(
@@ -101,18 +111,22 @@ def align(
             if a2b_path and b2a_path:
                 score = score_fn(a2b_path) + score_fn(b2a_path)
                 if score > best_score:
-                    a2b, b2a = a2b_path, b2a_path
+                    best_a2b, best_b2a = a2b_path, b2a_path
+                    best_a2b_index, best_b2a_index = a2b_index, b2a_index
                     best_path = path
                     best_score = score
-            elif (a2b_path and a2b is None) or (
-                b2a_path and a2b is None and b2a is None
+            elif (a2b_path and best_a2b is None) or (
+                b2a_path and best_a2b is None and best_b2a is None
             ):
-                a2b, b2a = a2b_path, b2a_path
+                best_a2b, best_b2a = a2b_path, b2a_path
+                best_a2b_index, best_b2a_index = a2b_index, b2a_index
                 best_path = path
     except SymmetricAlignmentError as e:
         raise SymmetricAlignmentError(f"Inputs {a} and {b} could not be aligned") from e
 
-    return Assignment(a, b, a2b, a2b_index, b2a, b2a_index, ptrs, best_path)
+    return Assignment(
+        a, b, best_a2b, best_a2b_index, best_b2a, best_b2a_index, ptrs, best_path
+    )
 
 
 def alignment_score(a2b: Mapping):

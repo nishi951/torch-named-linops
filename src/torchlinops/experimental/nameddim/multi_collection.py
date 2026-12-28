@@ -1,6 +1,11 @@
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+
+__all__ = ["IndexedSet", "MultiCollection"]
 
 
 class IndexedSet:
@@ -72,7 +77,7 @@ class IndexedSet:
 
 
 @dataclass
-class MultiCollection[T]:
+class MultiCollection(Generic[T]):
     value_type: type[T]
     index: dict = field(default_factory=dict)
     values: IndexedSet = field(default_factory=IndexedSet)
@@ -116,6 +121,10 @@ class MultiCollection[T]:
 
     def update_value(self, value, new_value):
         """Update a single value with another single value."""
+        if value not in self.values:
+            raise KeyError(
+                f"Attempted to replace {value} with {new_value} but was not found in {self.values}"
+            )
         if value == new_value:
             return
         if isinstance(new_value, (tuple, list)):

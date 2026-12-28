@@ -75,6 +75,7 @@ class TestAlign:
         # a's wildcard gets nothing
         assert assignment.a2b is not None
         assert assignment.a2b["*"] == []
+        assert assignment.itoi(0) == []
         # First wildcard in `b` just gets "a"
         assert assignment.b2a is not None
         assert assignment.b2a["*"] == ["a"]
@@ -84,6 +85,7 @@ class TestAlign:
         # a's wildcard gets b's wildcard
         assert assignment.a2b is not None
         assert assignment.a2b["*"] == ["*"]
+        assert assignment.itoi(0) == [0]
         # b's wildcard gets first two elements of a
         assert assignment.b2a is not None
         assert assignment.b2a["*"] == ["*", "a"]

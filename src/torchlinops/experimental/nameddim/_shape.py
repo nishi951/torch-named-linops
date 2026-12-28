@@ -5,6 +5,8 @@ from ._core import Dimension, EllipsisDimension
 from ._matching import align
 from .multi_collection import MultiCollection
 
+__all__ = ["Shape"]
+
 
 class Shape:
     """The shape of a NamedLinop."""

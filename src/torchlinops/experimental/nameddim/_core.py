@@ -5,6 +5,15 @@ from warnings import warn
 
 import einops.parsing
 
+__all__ = [
+    "AnyDimension",
+    "Dimension",
+    "DimensionConversionError",
+    "EllipsisDimension",
+    "dimensions",
+    "dims",
+]
+
 
 class DimensionConversionError(ValueError):
     """Raised when a string cannot be converted to a Dimension."""
@@ -78,7 +87,7 @@ class Dimension:
         return self.name == other.name and self.prime == other.prime
 
     def adjoint(self):
-        return Dimension(self.name, not self.prime)
+        return type(self)(self.name, not self.prime)
 
     def __repr__(self):
         return self.name + ("'" if self.prime else "")
@@ -106,7 +115,7 @@ class Dimension:
 
 @dataclass(frozen=True)
 class AnyDimension(Dimension):
-    regex: ClassVar = re.compile(r"\(([A-Za-z0-9]*)('?)\)")
+    regex: ClassVar = re.compile(r"\(([A-Za-z0-9_]*)('?)\)")
 
     def matches(self, other: "Dimension | None") -> bool:
         return other is not None
@@ -127,7 +136,7 @@ class AnyDimension(Dimension):
 
 @dataclass(frozen=True)
 class EllipsisDimension(Dimension):
-    regex: ClassVar = re.compile(r"([A-Za-z0-9]*)('?)\.{3}")
+    regex: ClassVar = re.compile(r"([A-Za-z0-9_]*)('?)\.{3}")
 
     def __post_init__(self):
         pass  # Bypass check for warning because we have a special einops repr for ellipsis.
