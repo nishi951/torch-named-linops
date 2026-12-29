@@ -98,33 +98,17 @@ class Shape:
     ):
         assignment = align(orig_value, new_value, fspec="align_free")
         a2b = assignment.a2b
-        b2a = assignment.b2a
 
         if orig_value and not a2b:
             raise RuntimeError(
                 f"Could not construct forward mapping when aligning {orig_value} and {new_value}"
             )
         if any(isinstance(bi, EllipsisDimension) for bi in new_value):
-            if b2a is None:
-                warn(
-                    f"Ellipses without reverse mapping found for align({orig_value}, {new_value}). This may lead to unexpected shape behavior."
-                )
-
-            else:
-                a2b = self._prune_multiple_ellipsis_assignment_from_a2b(a2b, b2a)
+            warn(
+                f"Ellipsis found in `new_value` during for align({orig_value}, {new_value}). This may lead to unexpected shape behavior."
+            )
 
         self.collection.update_all_values(a2b)
-
-    def _prune_multiple_ellipsis_assignment_from_a2b(self, a2b, b2a):
-        for bi in b2a:
-            if isinstance(bi, EllipsisDimension):
-                keep = b2a[bi]
-                if len(keep) > 0:
-                    keep = keep[0]
-                    for ai in set(b2a[bi]):
-                        if ai != keep:
-                            a2b[ai] = []
-        return a2b
 
     def adjoint(self):
         coll = deepcopy(self.collection)

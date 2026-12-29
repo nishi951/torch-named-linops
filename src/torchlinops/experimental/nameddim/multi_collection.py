@@ -138,7 +138,7 @@ class MultiCollection(Generic[T]):
         """Update a single value with a list of values."""
         self.update_all_values({value: new_values})
 
-    def update_all_values(self, value_map: Mapping[T, list[T]]):
+    def update_all_values(self, value_map: dict[T, list[T]]):
         """Update several values atomically, mapping each to a list of values."""
         all_old_values = set()
         all_new_values = set()

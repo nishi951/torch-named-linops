@@ -63,6 +63,8 @@ class Assignment:
 
     @staticmethod
     def transpose_path(path):
+        if path is None:
+            return None
         return [(c, r) for (r, c) in path]
 
     def pprint_ptrs(self):

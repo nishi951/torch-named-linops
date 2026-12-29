@@ -95,7 +95,7 @@ class TestAlign:
         assert alignment.a2b == {"*": ["*"], "a": ["*"], "b": ["*"]}
 
         assignment = align(("*", "*"), ("*", "a", "a"))
-        assert assignment.a2b != {}
+        assert assignment.a2b == {"*": ["a"]}
 
     def test_empty_align(self):
         assignment = align((), ())
@@ -105,6 +105,11 @@ class TestAlign:
         # Should complete without erroring
         assignment = reversed(align((), ()))
         assert assignment.path is not None
+
+    def test_reversed(self):
+        x = align(("a", "a"), ("a", "*", "*"))
+        # x.a2b is None, x.b2a is None, x.path is None, x.a2b_index is None
+        reversed(x)  # TypeError: 'NoneType' object is not iterable
 
 
 class TestAssignmentInternals:

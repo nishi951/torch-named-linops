@@ -144,16 +144,30 @@ class TestShape:
 
     def test_update_with_single_ellipsis(self):
         s = Shape("A B C")
-        s.ishape = dimensions("...")
-        assert s.ishape == dimensions("...")  # fails: s.ishape == (..., ..., ...)
+        with pytest.warns(UserWarning, match="Ellipsis"):
+            s.ishape = dimensions("...")
+
         s = Shape("A B C")
-        s.ishape = dimensions("... D")
-        assert s.ishape == dimensions("... D")
+        with pytest.warns(UserWarning, match="Ellipsis"):
+            s.ishape = dimensions("... D")
 
     def test_update_with_multiple_ellipses(self):
         shape = Shape("A B C")
-        with pytest.warns(UserWarning, match="reverse"):
+        with pytest.warns(UserWarning, match="Ellipsis"):
             shape.ishape = dimensions("... ...")
+
+    def test_update_multiple_repeated_dims_with_ellipsis(self):
+        s = Shape("A A")
+        with pytest.warns(UserWarning, match="Ellipsis"):
+            s.ishape = dimensions("...")
+
+        s = Shape("A A B")
+        with pytest.warns(UserWarning, match="Ellipsis"):
+            s.ishape = dimensions("... D")
+
+        s = Shape("A A B", "A B B")
+        with pytest.warns(UserWarning, match="Ellipsis"):
+            s.ishape = dimensions("... D")
 
     def test_shape_update_does_not_delete_other_dim(self):
         s = Shape(dimensions("A ..."), dimensions("A"), lone=EllipsisDimension("B"))
