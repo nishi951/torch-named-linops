@@ -1,6 +1,7 @@
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum
 from pprint import pprint
 
 __all__ = [
@@ -22,7 +23,7 @@ class Assignment:
     b2a: dict | None
     b2a_index: dict | None
     ptrs: list | None
-    best_path: list | None
+    path: list | None
 
     def __reversed__(self):
         return type(self)(
@@ -33,7 +34,7 @@ class Assignment:
             self.a2b,
             self.a2b_index,
             self.transpose_ptrs(self.ptrs),
-            self.transpose_path(self.best_path),
+            self.transpose_path(self.path),
         )
 
     def __getitem__(self, ai) -> list | None:
@@ -68,6 +69,12 @@ class Assignment:
         pprint(self.ptrs)
 
 
+class ScoreTier(int, Enum):
+    BOTH = 0
+    A2B = 1
+    B2A = 2
+
+
 def align(
     a: Sequence,
     b: Sequence,
@@ -98,14 +105,16 @@ def align(
 
     # Enumerate all the usable paths through the DP solution
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
-    best_scores = {}
-    best_scores["both"] = float("-inf")
-    best_scores["a2b"] = float("-inf")
-    best_scores["b2a"] = float("-inf")
+    best_scores = [None] * len(ScoreTier)
+    best_scores[ScoreTier.BOTH] = None
+    best_scores[ScoreTier.A2B] = None
+    best_scores[ScoreTier.B2A] = None
     best_assignment = Assignment(a, b, None, None, None, None, ptrs, None)
 
     def _update_best(best_scores, score, best_assignment, assignment, tier):
-        if score > best_scores[tier]:
+        if any(a is not None for a in best_scores[:tier]):
+            return best_assignment
+        if best_scores[tier] is None or score > best_scores[tier]:
             best_scores[tier] = score
             return assignment
         return best_assignment
@@ -120,28 +129,23 @@ def align(
             assignment = Assignment(
                 a, b, a2b_path, a2b_index, b2a_path, b2a_index, ptrs, path
             )
-            if a2b_path and b2a_path:
+            if a2b_path is not None and b2a_path is not None:
                 score = score_fn(a2b_path) + score_fn(b2a_path)
                 best_assignment = _update_best(
-                    best_scores, score, best_assignment, assignment, "both"
+                    best_scores, score, best_assignment, assignment, ScoreTier.BOTH
                 )
-            elif a2b_path:
+            elif a2b_path is not None:
                 score = score_fn(a2b_path)
                 best_assignment = _update_best(
-                    best_scores, score, best_assignment, assignment, "a2b"
+                    best_scores, score, best_assignment, assignment, ScoreTier.A2B
                 )
-            elif b2a_path:
+            elif b2a_path is not None:
                 score = score_fn(b2a_path)
                 best_assignment = _update_best(
-                    best_scores, score, best_assignment, assignment, "b2a"
+                    best_scores, score, best_assignment, assignment, ScoreTier.B2A
                 )
     except SymmetricAlignmentError as e:
         raise SymmetricAlignmentError(f"Inputs {a} and {b} could not be aligned") from e
-
-    if best_assignment.a2b is None:
-        best_assignment.a2b = {}
-    if best_assignment.b2a is None:
-        best_assignment.b2a = {}
     return best_assignment
 
 

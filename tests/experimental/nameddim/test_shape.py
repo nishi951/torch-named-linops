@@ -155,14 +155,21 @@ class TestShape:
         with pytest.warns(UserWarning, match="reverse"):
             shape.ishape = dimensions("... ...")
 
-    def test_shape_update_does_not_delete_unrelated_dim(self):
+    def test_shape_update_does_not_delete_other_dim(self):
         s = Shape(dimensions("A ..."), dimensions("A"), lone=EllipsisDimension("B"))
         s.ishape = dimensions("A")
-        s.other_shapes  # {} -- "lone" silently disappeared
-        s["lone"] == EllipsisDimension("B")
+        assert s["lone"] == EllipsisDimension("B")
 
     def test_empty_shape(self):
         assert Shape("", "").ishape == dimensions("")
+
+    def test_raises_on_no_a2b(self):
+        shape = Shape("A A", "D E")
+        with pytest.raises(RuntimeError, match="mapping"):
+            shape.ishape = dimensions("B C")
+        shape = Shape("A A B")
+        with pytest.raises(RuntimeError, match="mapping"):
+            shape.ishape = dimensions("C D D")
 
     def test_errors(self):
         shape = Shape(

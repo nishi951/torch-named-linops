@@ -99,12 +99,19 @@ class Shape:
         assignment = align(orig_value, new_value, fspec="align_free")
         a2b = assignment.a2b
         b2a = assignment.b2a
+
+        if orig_value and not a2b:
+            raise RuntimeError(
+                f"Could not construct forward mapping when aligning {orig_value} and {new_value}"
+            )
         if any(isinstance(bi, EllipsisDimension) for bi in new_value):
-            if b2a == {}:
+            if b2a is None:
                 warn(
                     f"Ellipses without reverse mapping found for align({orig_value}, {new_value}). This may lead to unexpected shape behavior."
                 )
-            a2b = self._prune_multiple_ellipsis_assignment_from_a2b(a2b, b2a)
+
+            else:
+                a2b = self._prune_multiple_ellipsis_assignment_from_a2b(a2b, b2a)
 
         self.collection.update_all_values(a2b)
 
