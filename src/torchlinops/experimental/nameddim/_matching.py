@@ -99,6 +99,7 @@ def align(
     # Enumerate all the usable paths through the DP solution
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
     best_score = float("-inf")
+    best_path = None
     best_a2b, best_b2a = None, None
     best_a2b_index, best_b2a_index = None, None
     try:

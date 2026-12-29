@@ -50,6 +50,16 @@ class TestShape:
         assert shapeH.ishape == dimensions("A B C")
         assert shapeH.oshape == shapeH.ishape
 
+    def test_adjoint_wildcard_shape(self):
+        shapeH = Shape(dimensions("A B"), dimensions("...")).H
+
+    def test_adjoint_wildcard_both_sides(self):
+        assert Shape("A", "A'").H.oshape == dimensions("A'")
+        assert Shape("A B", "A' C").H.oshape == dimensions("A' B'")
+
+    def test_normal_wildcard_shape(self):
+        shapeN = Shape("...", "A B").N
+
     def test_normal(self):
         shape = Shape(
             dimensions("A B C"),
@@ -79,6 +89,10 @@ class TestShape:
         shape = Shape("A A", "B B")
         assert shape.N.ishape == dimensions("A A")
         assert shape.N.oshape == dimensions("A' A'")
+
+    def test_normal_wildcard_both_sides(self):
+        assert Shape("A", "A'").N.oshape == dimensions("A'")
+        assert Shape("A B", "A' C").N.oshape == dimensions("A' B'")
 
     def test_update_basic(self):
         shape = Shape(
@@ -117,6 +131,14 @@ class TestShape:
         shape = Shape("A B C", "A B C")
         shape.ishape = dimensions("A C A")
         assert shape.ishape == dimensions("A C A")
+
+    def test_update_with_ellipsis(self):
+        s = Shape("A B C")
+        s.ishape = dimensions("...")
+        assert s.ishape == dimensions("...")  # fails: s.ishape == (..., ..., ...)
+        s = Shape("A B C")
+        s.ishape = dimensions("... D")
+        assert s.ishape == dimensions("... D")
 
     def test_errors(self):
         shape = Shape(

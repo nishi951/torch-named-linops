@@ -127,3 +127,9 @@ class TestMultiCollection:
     def test_nonexistent_update_regression(self):
         with pytest.raises(KeyError, match="replace"):
             MultiCollection(str).update_value("zz", "zz")
+
+    def test_length_zero_update(self):
+        mc = MultiCollection(str)
+        mc.add("seq", ("a",))
+        mc.update_value_with_values("a", [])
+        mc["seq"]

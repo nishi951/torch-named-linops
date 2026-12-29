@@ -100,27 +100,44 @@ class Shape:
             raise RuntimeError(
                 f"Could not fully align original value {orig_value} with new value {new_value}."
             )
-        self.collection.update_all_values(assignment.a2b)
-        # for orig_dim, new_dims in assignment.a2b.items():
-        #     self.collection.update_value_with_values(orig_dim, new_dims)
+        a2b = assignment.a2b
+        b2a = assignment.b2a
+        if b2a is not None and any(isinstance(bi, EllipsisDimension) for bi in b2a):
+            a2b = self._prune_multiple_ellipsis_assignment_from_a2b(a2b, b2a)
+        self.collection.update_all_values(a2b)
+
+    def _prune_multiple_ellipsis_assignment_from_a2b(self, a2b, b2a):
+        for bi in b2a:
+            if isinstance(bi, EllipsisDimension):
+                keep = b2a[bi]
+                if len(keep) > 0:
+                    keep = keep[0]
+                    for ai in set(b2a[bi]):
+                        if ai != keep:
+                            a2b[ai] = []
+        return a2b
 
     def adjoint(self):
         coll = deepcopy(self.collection)
         # Note: I think you could actually leave out both if statements
         # Because dims in both ishape and oshape will double-update.
+        remap = {}
         for dim in set(self.ishape):
             if dim not in self.oshape:
-                coll.update_value(dim, dim.adjoint())
+                remap[dim] = [dim.adjoint()]
         for dim in set(self.oshape):
             if dim not in self.ishape:
-                coll.update_value(dim, dim.adjoint())
+                remap[dim] = [dim.adjoint()]
+        coll.update_all_values(remap)
         return type(self)(coll["oshape"], coll["ishape"], **self._other_shapes(coll))
 
     def normal(self):
         coll = deepcopy(self.collection)
+        remap = {}
         for dim in set(self.ishape):
             if dim not in self.oshape:
-                coll.update_value(dim, dim.adjoint())
+                remap[dim] = [dim.adjoint()]
+        coll.update_all_values(remap)
 
         # Combine other shapes by name
         # TODO: This is dubious, might need some fixing in the future.

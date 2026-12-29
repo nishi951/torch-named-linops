@@ -90,6 +90,9 @@ class TestAlign:
         assert assignment.b2a is not None
         assert assignment.b2a["*"] == ["*", "a"]
 
+    def test_empty_align(self):
+        align((), ())
+
 
 class TestAssignmentInternals:
     def test_multipath(self):

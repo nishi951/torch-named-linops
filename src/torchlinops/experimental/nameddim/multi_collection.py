@@ -142,11 +142,11 @@ class MultiCollection(Generic[T]):
         """Update several values atomically, mapping each to a list of values."""
         all_old_values = set()
         all_new_values = set()
-        old_index2new_values = defaultdict(list)
+        old_index2new_values = {self.values.index(value): [] for value in value_map}
         for value, new_value_list in value_map.items():
             if value not in self.values:
                 raise KeyError(
-                    f"Attempted to replace {value} with {all_new_values} but was not found in {self.values}"
+                    f"Attempted to replace {value} with {new_value_list} but was not found in {self.values}"
                 )
             all_old_values.add(value)
             for new_value in new_value_list:
@@ -223,6 +223,8 @@ class MultiCollection(Generic[T]):
     def _update_multiple_value(self, key, _data: type[T], _idx, new_idxs):
         if len(new_idxs) == 1:
             self.index[key] = new_idxs[0]
+        elif len(new_idxs) == 0:
+            del self.index[key]
         else:
             self.index[key] = new_idxs
 
