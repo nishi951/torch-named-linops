@@ -113,6 +113,11 @@ class TestShape:
         shape.ishape = dimensions("B A")
         assert shape.ishape == dimensions("B A")
 
+    def test_replace_and_duplicate_dims(self):
+        shape = Shape("A B C", "A B C")
+        shape.ishape = dimensions("A C A")
+        assert shape.ishape == dimensions("A C A")
+
     def test_errors(self):
         shape = Shape(
             "A B C",

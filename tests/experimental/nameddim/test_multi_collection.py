@@ -123,3 +123,7 @@ class TestMultiCollection:
 
         with pytest.raises(TypeError, match="expected"):
             coll.update_value_with_values("a", [1, 2])
+
+    def test_nonexistent_update_regression(self):
+        with pytest.raises(KeyError, match="replace"):
+            MultiCollection(str).update_value("zz", "zz")

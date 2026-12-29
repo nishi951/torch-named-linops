@@ -140,38 +140,28 @@ class MultiCollection(Generic[T]):
 
     def update_all_values(self, value_map: Mapping[T, list[T]]):
         """Update several values atomically, mapping each to a list of values."""
-        old_values = set()
-        new_values = set()
+        all_old_values = set()
+        all_new_values = set()
         old_index2new_values = defaultdict(list)
         for value, new_value_list in value_map.items():
             if value not in self.values:
                 raise KeyError(
-                    f"Attempted to replace {value} with {new_values} but was not found in {self.values}"
+                    f"Attempted to replace {value} with {all_new_values} but was not found in {self.values}"
                 )
-            old_values.add(value)
+            all_old_values.add(value)
             for new_value in new_value_list:
                 if not isinstance(new_value, self.value_type):
                     raise TypeError(
                         f"{self} expected type `{self.value_type.__name__}` but found type `{type(new_value).__name__}` instead in {value_map}"
                     )
-                new_values.add(new_value)
+                all_new_values.add(new_value)
                 old_index2new_values[self.values.index(value)].append(new_value)
 
         # 1. Add the new_value(s). Does not change any existing indices.
-        to_add = new_values - old_values
+        to_add = all_new_values - all_old_values
         self.values.extend(to_add)
 
-        # 2. Delete values that are for sure going away
-        to_delete = old_values - new_values
-        for value in to_delete:
-            old_idx = self.values.delete(value)
-            deleted_idx = len(self.values)  # self.values got shorter by 1
-            # 3. if any index was has changed, swap it with the old one
-            if old_idx != deleted_idx:
-                self._swap_idxs(old_idx, deleted_idx)
-                old_index2new_values[deleted_idx] = old_index2new_values.pop(old_idx)
-
-        # 4. Set the new indices, but use negative indices as placeholders
+        # 2. Set the new indices, but use negative indices as placeholders
         # This prevents them from being updated multiple times
         negatives_used = set()
         for old_index, new_values in old_index2new_values.items():
@@ -183,13 +173,22 @@ class MultiCollection(Generic[T]):
             self._update_multiple_idxs(old_index, new_idxs)
             negatives_used.update(new_idxs)
 
-        # 5. Flip all negative indices back to positive.
+        # 3. Flip all negative indices back to positive.
         for neg in negatives_used:
             self._update_multiple_idxs(neg, [neg + len(self.values)])
 
+        # 4. Clean up by deleting values that are for sure going away
+        to_delete = all_old_values - all_new_values
+        for value in to_delete:
+            old_idx = self.values.delete(value)
+            deleted_idx = len(self.values)  # self.values got shorter by 1
+            # 5. if any index was has changed, swap it with the old one
+            if old_idx != deleted_idx:
+                self._swap_idxs(old_idx, deleted_idx)
+
     def _swap_idxs(self, idx1, idx2):
         """Update all usages of `idx1` to be `idx2` and vice versa."""
-        temp_idx = -1  # Should never be used
+        temp_idx = -1
         # idx2 -> temp
         self._update_multiple_idxs(idx2, [temp_idx])
         # idx1 -> idx2
