@@ -132,4 +132,4 @@ class TestMultiCollection:
         mc = MultiCollection(str)
         mc.add("seq", ("a",))
         mc.update_value_with_values("a", [])
-        mc["seq"]
+        assert mc["seq"] == tuple()

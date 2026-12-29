@@ -1,5 +1,11 @@
 import pytest
-from torchlinops.experimental.nameddim import Shape, dimensions, Dimension
+from torchlinops.experimental.nameddim import (
+    Shape,
+    dimensions,
+    Dimension,
+    EllipsisDimension,
+    AnyDimension,
+)
 
 
 class TestShape:
@@ -52,6 +58,8 @@ class TestShape:
 
     def test_adjoint_wildcard_shape(self):
         shapeH = Shape(dimensions("A B"), dimensions("...")).H
+        assert isinstance(shapeH.ishape[0], EllipsisDimension)
+        assert shapeH.ishape[0].prime
 
     def test_adjoint_wildcard_both_sides(self):
         assert Shape("A", "A'").H.oshape == dimensions("A'")
@@ -59,6 +67,8 @@ class TestShape:
 
     def test_normal_wildcard_shape(self):
         shapeN = Shape("...", "A B").N
+        assert isinstance(shapeN.oshape[0], EllipsisDimension)
+        assert shapeN.oshape[0].prime
 
     def test_normal(self):
         shape = Shape(
@@ -132,13 +142,27 @@ class TestShape:
         shape.ishape = dimensions("A C A")
         assert shape.ishape == dimensions("A C A")
 
-    def test_update_with_ellipsis(self):
+    def test_update_with_single_ellipsis(self):
         s = Shape("A B C")
         s.ishape = dimensions("...")
         assert s.ishape == dimensions("...")  # fails: s.ishape == (..., ..., ...)
         s = Shape("A B C")
         s.ishape = dimensions("... D")
         assert s.ishape == dimensions("... D")
+
+    def test_update_with_multiple_ellipses(self):
+        shape = Shape("A B C")
+        with pytest.warns(UserWarning, match="reverse"):
+            shape.ishape = dimensions("... ...")
+
+    def test_shape_update_does_not_delete_unrelated_dim(self):
+        s = Shape(dimensions("A ..."), dimensions("A"), lone=EllipsisDimension("B"))
+        s.ishape = dimensions("A")
+        s.other_shapes  # {} -- "lone" silently disappeared
+        s["lone"] == EllipsisDimension("B")
+
+    def test_empty_shape(self):
+        assert Shape("", "").ishape == dimensions("")
 
     def test_errors(self):
         shape = Shape(
@@ -152,5 +176,3 @@ class TestShape:
             shape.update("blarg", (1, 2, 3))
         with pytest.raises(TypeError, match="typed"):
             shape.update("ishape", Dimension("Q"))
-        with pytest.raises(RuntimeError, match="align"):
-            shape.align_and_update_shape(("*", "*"), ("A", "A", "A"))

@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from copy import deepcopy
+from warnings import warn
 
 from ._core import Dimension, EllipsisDimension, dimensions
 from ._matching import align
@@ -96,14 +97,15 @@ class Shape:
         self, orig_value: tuple[Dimension, ...], new_value: tuple[Dimension, ...]
     ):
         assignment = align(orig_value, new_value, fspec="align_free")
-        if assignment.a2b is None:
-            raise RuntimeError(
-                f"Could not fully align original value {orig_value} with new value {new_value}."
-            )
         a2b = assignment.a2b
         b2a = assignment.b2a
-        if b2a is not None and any(isinstance(bi, EllipsisDimension) for bi in b2a):
+        if any(isinstance(bi, EllipsisDimension) for bi in new_value):
+            if b2a == {}:
+                warn(
+                    f"Ellipses without reverse mapping found for align({orig_value}, {new_value}). This may lead to unexpected shape behavior."
+                )
             a2b = self._prune_multiple_ellipsis_assignment_from_a2b(a2b, b2a)
+
         self.collection.update_all_values(a2b)
 
     def _prune_multiple_ellipsis_assignment_from_a2b(self, a2b, b2a):

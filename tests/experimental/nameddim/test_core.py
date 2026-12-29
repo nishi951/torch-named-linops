@@ -178,6 +178,9 @@ def test_any_and_ellipses_with_empty_name():
     shape = dimensions("_...")
     assert shape[0] == EllipsisDimension("_")
 
+    shape = dimensions("foo_bar")
+    assert shape[0] == Dimension("foo_bar")
+
 
 def test_dimensions_anti_examples():
     with pytest.raises(ValueError, match="token"):

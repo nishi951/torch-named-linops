@@ -56,8 +56,8 @@ class TestAlign:
         b = ("*", "*")
         assignment = align(a, b)
         # Can't assign the '*' on the b side consistently.
-        assert assignment.b2a is None
-        assert reversed(assignment)["*"] is None
+        assert assignment.b2a == {}
+        assert reversed(assignment)["*"] == []
 
     def test_edge_cases(self):
         a = ("*",)
@@ -90,8 +90,14 @@ class TestAlign:
         assert assignment.b2a is not None
         assert assignment.b2a["*"] == ["*", "a"]
 
+    def test_tiered_score_fn(self):
+        alignment = align(("*", "a", "b"), ("*", "*"))
+        assert alignment.a2b == {"*": ["*"], "a": ["*"], "b": ["*"]}
+
     def test_empty_align(self):
-        align((), ())
+        assignment = align((), ())
+        assert assignment.a2b == {}
+        assert assignment.b2a == {}
 
 
 class TestAssignmentInternals:

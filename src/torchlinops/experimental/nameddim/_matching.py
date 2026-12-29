@@ -17,10 +17,10 @@ __all__ = [
 class Assignment:
     a: Sequence
     b: Sequence
-    a2b: Mapping | None
-    a2b_index: Mapping | None
-    b2a: Mapping | None
-    b2a_index: Mapping | None
+    a2b: dict | None
+    a2b_index: dict | None
+    b2a: dict | None
+    b2a_index: dict | None
     ptrs: list | None
     best_path: list | None
 
@@ -98,10 +98,18 @@ def align(
 
     # Enumerate all the usable paths through the DP solution
     # In order of priority: a2b and b2a both non-None > a2b non-None > b2a non-None > both None
-    best_score = float("-inf")
-    best_path = None
-    best_a2b, best_b2a = None, None
-    best_a2b_index, best_b2a_index = None, None
+    best_scores = {}
+    best_scores["both"] = float("-inf")
+    best_scores["a2b"] = float("-inf")
+    best_scores["b2a"] = float("-inf")
+    best_assignment = Assignment(a, b, None, None, None, None, ptrs, None)
+
+    def _update_best(best_scores, score, best_assignment, assignment, tier):
+        if score > best_scores[tier]:
+            best_scores[tier] = score
+            return assignment
+        return best_assignment
+
     try:
         for path in all_paths_recursive(ptrs, row, col):
             a2b_index, b2a_index = path2indexmap(
@@ -109,25 +117,32 @@ def align(
             )
             a2b_path = _indexmap2valuemap(a, b, a2b_index)
             b2a_path = _indexmap2valuemap(b, a, b2a_index)
+            assignment = Assignment(
+                a, b, a2b_path, a2b_index, b2a_path, b2a_index, ptrs, path
+            )
             if a2b_path and b2a_path:
                 score = score_fn(a2b_path) + score_fn(b2a_path)
-                if score > best_score:
-                    best_a2b, best_b2a = a2b_path, b2a_path
-                    best_a2b_index, best_b2a_index = a2b_index, b2a_index
-                    best_path = path
-                    best_score = score
-            elif (a2b_path and best_a2b is None) or (
-                b2a_path and best_a2b is None and best_b2a is None
-            ):
-                best_a2b, best_b2a = a2b_path, b2a_path
-                best_a2b_index, best_b2a_index = a2b_index, b2a_index
-                best_path = path
+                best_assignment = _update_best(
+                    best_scores, score, best_assignment, assignment, "both"
+                )
+            elif a2b_path:
+                score = score_fn(a2b_path)
+                best_assignment = _update_best(
+                    best_scores, score, best_assignment, assignment, "a2b"
+                )
+            elif b2a_path:
+                score = score_fn(b2a_path)
+                best_assignment = _update_best(
+                    best_scores, score, best_assignment, assignment, "b2a"
+                )
     except SymmetricAlignmentError as e:
         raise SymmetricAlignmentError(f"Inputs {a} and {b} could not be aligned") from e
 
-    return Assignment(
-        a, b, best_a2b, best_a2b_index, best_b2a, best_b2a_index, ptrs, best_path
-    )
+    if best_assignment.a2b is None:
+        best_assignment.a2b = {}
+    if best_assignment.b2a is None:
+        best_assignment.b2a = {}
+    return best_assignment
 
 
 def alignment_score(a2b: Mapping):
@@ -251,7 +266,7 @@ def path2indexmap(path, a, b, multi_wildcard="*"):
     return row2col, col2row
 
 
-def _indexmap2valuemap(a, b, a2b_index) -> Mapping | None:
+def _indexmap2valuemap(a, b, a2b_index) -> dict | None:
     """Convert the index mapping to a mapping between actual values.
 
     Returns
