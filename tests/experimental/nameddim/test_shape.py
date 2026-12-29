@@ -34,6 +34,11 @@ class TestShape:
         assert shape != "A B C"
         assert shape != ("A", "B", "C")
 
+    def test_adjoint_repeated_dims(self):
+        shape = Shape("A A", "B B")
+        assert shape.H.ishape == dimensions("B' B'")
+        assert shape.H.oshape == dimensions("A' A'")
+
     def test_adjoint_diagonal(self):
         # Diagonal
         shape = Shape(dimensions("A B C"))
@@ -70,10 +75,15 @@ class TestShape:
         shapeN = shape.N
         assert shapeN == shape
 
+    def test_normal_repeated_dims(self):
+        shape = Shape("A A", "B B")
+        assert shape.N.ishape == dimensions("A A")
+        assert shape.N.oshape == dimensions("A' A'")
+
     def test_update_basic(self):
         shape = Shape(
-            dimensions("A B C"),
-            dimensions("A D E"),
+            "A B C",
+            "A D E",
             another_shape={Dimension("B"): 6, Dimension("E"): 7},
             yet_another_shape=(dimensions("... B")),
             lone_dim=Dimension("E"),
@@ -93,10 +103,20 @@ class TestShape:
         assert shape["lone_dim"] == Dimension("A")
         assert shape["another_shape"][Dimension("A")] == 7
 
+    def test_update_overlapping_dims(self):
+        shape = Shape("A B")
+        shape.ishape = dimensions("B C")
+        assert shape.ishape == dimensions("B C")
+
+    def test_update_reverse_dims(self):
+        shape = Shape("A B")
+        shape.ishape = dimensions("B A")
+        assert shape.ishape == dimensions("B A")
+
     def test_errors(self):
         shape = Shape(
-            dimensions("A B C"),
-            dimensions("A D E"),
+            "A B C",
+            "A D E",
             another_shape={Dimension("B"): 6, Dimension("E"): 7},
             yet_another_shape=(dimensions("... B")),
             lone_dim=Dimension("E"),

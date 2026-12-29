@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from copy import deepcopy
 
-from ._core import Dimension, EllipsisDimension
+from ._core import Dimension, EllipsisDimension, dimensions
 from ._matching import align
 from .multi_collection import MultiCollection
 
@@ -13,11 +13,21 @@ class Shape:
 
     def __init__(
         self,
-        ishape: tuple[Dimension, ...] | None = None,
-        oshape: tuple[Dimension, ...] | None = None,
+        ishape: str | tuple[Dimension, ...] | None = None,
+        oshape: str | tuple[Dimension, ...] | None = None,
         **other_shapes,
     ):
+        """
+        Notes
+        -----
+        Auto-converts ishape and oshape from str with `dimensions`, but does NOT autoconvert
+        anything in `other_shapes`
+        """
         self.collection: MultiCollection[Dimension] = MultiCollection(Dimension)
+        if isinstance(ishape, str):
+            ishape = dimensions(ishape)
+        if isinstance(oshape, str):
+            oshape = dimensions(oshape)
 
         if oshape is None:
             if ishape is None:
@@ -90,24 +100,25 @@ class Shape:
             raise RuntimeError(
                 f"Could not fully align original value {orig_value} with new value {new_value}."
             )
-        for orig_dim, new_dims in assignment.a2b.items():
-            self.collection.update_value_with_values(orig_dim, new_dims)
+        self.collection.update_all_values(assignment.a2b)
+        # for orig_dim, new_dims in assignment.a2b.items():
+        #     self.collection.update_value_with_values(orig_dim, new_dims)
 
     def adjoint(self):
         coll = deepcopy(self.collection)
         # Note: I think you could actually leave out both if statements
         # Because dims in both ishape and oshape will double-update.
-        for dim in self.ishape:
+        for dim in set(self.ishape):
             if dim not in self.oshape:
                 coll.update_value(dim, dim.adjoint())
-        for dim in self.oshape:
+        for dim in set(self.oshape):
             if dim not in self.ishape:
                 coll.update_value(dim, dim.adjoint())
         return type(self)(coll["oshape"], coll["ishape"], **self._other_shapes(coll))
 
     def normal(self):
         coll = deepcopy(self.collection)
-        for dim in self.ishape:
+        for dim in set(self.ishape):
             if dim not in self.oshape:
                 coll.update_value(dim, dim.adjoint())
 

@@ -22,7 +22,7 @@ class IndexedSet:
             return len(self._items) - 1
         return self._index_map[item]
 
-    def extend(self, items: list) -> list[int]:
+    def extend(self, items: Iterable) -> list[int]:
         """Convenience function for adding several items at once."""
         return [self.add(item) for item in items]
 
@@ -114,8 +114,9 @@ class MultiCollection(Generic[T]):
         for d in data:
             if not isinstance(d, self.value_type):
                 raise TypeError(
-                    f"{self} expected type `{self.value_type.__name__}` but found type `{type(data).__name__}` instead."
+                    f"{self} expected type `{self.value_type.__name__}` but found type `{type(d)}` in {data} instead."
                 )
+        for d in data:
             i = self.values.add(d)
             self.used_by[i].add(key)
 
@@ -135,21 +136,56 @@ class MultiCollection(Generic[T]):
 
     def update_value_with_values(self, value, new_values: list):
         """Update a single value with a list of values."""
-        if value not in self.values:
-            raise KeyError(
-                f"Attempted to replace {value} with {new_values} but was not found in {self.values}"
-            )
-        # 1. Delete the old value
-        old_idx = self.values.delete(value)
-        deleted_idx = len(self.values)  # self.values got shorter by 1
-        # 2. if any index was has changed, swap it with the old one
-        if old_idx != deleted_idx:
-            self._swap_idxs(old_idx, deleted_idx)
+        self.update_all_values({value: new_values})
 
-        # 3. Add the new_value(s)
-        new_idxs = self.values.extend(new_values)
-        # 4. Update all deleted_idx entries (which were formerly old_idx) to the new_idxs
-        self._update_multiple_idxs(deleted_idx, new_idxs)
+    def update_all_values(self, value_map: Mapping[T, list[T]]):
+        """Update several values atomically, mapping each to a list of values."""
+        old_values = set()
+        new_values = set()
+        old_index2new_values = defaultdict(list)
+        for value, new_value_list in value_map.items():
+            if value not in self.values:
+                raise KeyError(
+                    f"Attempted to replace {value} with {new_values} but was not found in {self.values}"
+                )
+            old_values.add(value)
+            for new_value in new_value_list:
+                if not isinstance(new_value, self.value_type):
+                    raise TypeError(
+                        f"{self} expected type `{self.value_type.__name__}` but found type `{type(new_value).__name__}` instead in {value_map}"
+                    )
+                new_values.add(new_value)
+                old_index2new_values[self.values.index(value)].append(new_value)
+
+        # 1. Add the new_value(s). Does not change any existing indices.
+        to_add = new_values - old_values
+        self.values.extend(to_add)
+
+        # 2. Delete values that are for sure going away
+        to_delete = old_values - new_values
+        for value in to_delete:
+            old_idx = self.values.delete(value)
+            deleted_idx = len(self.values)  # self.values got shorter by 1
+            # 3. if any index was has changed, swap it with the old one
+            if old_idx != deleted_idx:
+                self._swap_idxs(old_idx, deleted_idx)
+                old_index2new_values[deleted_idx] = old_index2new_values.pop(old_idx)
+
+        # 4. Set the new indices, but use negative indices as placeholders
+        # This prevents them from being updated multiple times
+        negatives_used = set()
+        for old_index, new_values in old_index2new_values.items():
+            # Use negative values as placeholders
+            new_idxs = [
+                self.values.index(new_value) - len(self.values)
+                for new_value in new_values
+            ]
+            self._update_multiple_idxs(old_index, new_idxs)
+            negatives_used.update(new_idxs)
+
+        # 5. Flip all negative indices back to positive.
+        for neg in negatives_used:
+            self._update_multiple_idxs(neg, [neg + len(self.values)])
 
     def _swap_idxs(self, idx1, idx2):
         """Update all usages of `idx1` to be `idx2` and vice versa."""
