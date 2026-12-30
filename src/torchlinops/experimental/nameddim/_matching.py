@@ -16,14 +16,40 @@ __all__ = [
 
 @dataclass
 class Assignment:
+    """A mapping between two sequences.
+
+    Notes
+    -----
+    On "consistent" mappings:
+    Regarding mappings `a2b` and `b2a`, consistent means that the same symbol in `a` can always be
+    mapped to the same symbol or set of symbols in `b` or vice versa. In this example:
+
+    a = ("A?", "A?")
+    b = ("X", "Y")
+
+    Here, the `?` means that the value can be matched to any value (a single wildcard).
+
+    Note that `a` and `b` can be aligned successfully (since "A?" matches any value in b),
+    but there is no consistent mapping of "A?" - it is matched once to "X" and once to "Y".
+    Hence `a2b_index` would be {0: [0], 1: [1]} but `a2b` would be None.
+    """
+
     a: Sequence
+    """The first sequence."""
     b: Sequence
+    """The second sequence."""
     a2b: dict | None
+    """Mapping from values in `a` to values in `b`. If a consistent mapping cannot be generated, this is None"""
     a2b_index: dict | None
+    """Mapping from indices in `a` to indices in `b`."""
     b2a: dict | None
+    """Mapping from values in `b` to values in `a`. If a consistent mapping cannot be generated, this is None"""
     b2a_index: dict | None
-    ptrs: list | None
+    """Mapping from indices in `a` to indices in `b`."""
+    ptrs: list[list] | None
+    """The raw result of running the matching algorithm."""
     path: list | None
+    """The winning path through the `ptrs` that corresponds to the a2b_index/b2a_index mappings."""
 
     def __reversed__(self):
         return type(self)(
@@ -51,7 +77,7 @@ class Assignment:
 
     @staticmethod
     def transpose_ptrs(ptrs):
-        """Swap a and b"""
+        """Modify the `ptrs` array to swap `a` and `b`."""
         rows, cols = len(ptrs), len(ptrs[0])
         new_rows, new_cols = cols, rows
         new_ptrs = [[None for _ in range(new_cols)] for _ in range(new_rows)]
@@ -63,17 +89,24 @@ class Assignment:
 
     @staticmethod
     def transpose_path(path):
+        """Modify the `path` to swap `a` and `b`."""
         if path is None:
             return None
         return [(c, r) for (r, c) in path]
 
     def pprint_ptrs(self):
+        """Convenience function for printing the ptrs array."""
         pprint(self.ptrs)
 
 
 class ScoreTier(int, Enum):
+    """Enum type representing the priority (0=high, 2=low) of an alignment
+    based on whether the forward (a2b) or reverse (b2a) mappings or both (BOTH) exist."""
+
     BOTH = 0
+    """Both `a2b` and `b2a` can be generated."""
     A2B = 1
+    """Only `a2b` mappings that can be generated."""
     B2A = 2
 
 
