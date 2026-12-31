@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pprint import pprint
@@ -106,17 +106,19 @@ class ScoreTier(int, Enum):
     BOTH = 0
     """Both `a2b` and `b2a` can be generated."""
     A2B = 1
-    """Only `a2b` mappings that can be generated."""
+    """Only `a2b` mappings can be generated."""
     B2A = 2
+    """Only `b2a` mappings can be generated."""
 
 
 def align(
     a: Sequence,
     b: Sequence,
-    score_fn: Callable[[Mapping], float | int] | None = None,
-    fspec="align",
+    score_fn: Callable[[dict], float | int] | None = None,
+    fspec: str = "align",
 ) -> Assignment:
-    """
+    """Align two string sequences with each other.
+
     Parameters
     ----------
     a, b : Sequence
@@ -125,6 +127,16 @@ def align(
         A function that takes a mapping from a to b and returns a score (higher is better)
         for ranking the quality of the mapping.
         Default score rewards fewer empty matches (i.e. penalizes wildcards matching nothing [])
+    fspec : str, default "align"
+        The format spec (i.e. `fspec` in `format(val, fspec)`) used to convert values of `a` and `b`
+        into strings.
+        If `a` and `b` contain custom objects, override their __format__() methods to customize this behavior.
+
+
+    Returns
+    -------
+    Assignment
+        The mapping between the two sequences produced by the alignment operation.
 
     Notes
     -----
@@ -184,10 +196,22 @@ def align(
     return best_assignment
 
 
-def alignment_score(a2b: Mapping):
-    """Score function for heuristically finding the best match.
+def alignment_score(a2b: dict) -> float | int:
+    """Default score function for heuristically finding the best match.
 
-    Higher is better
+    Parameters
+    ----------
+    a2b : dict
+        The mapping between values in `a` and `b`.
+
+    Returns
+    -------
+    float | int
+        Numerical value representing the quality of the assignment.
+
+    Notes
+    -----
+    Higher is better.
     """
     score = 0
     # Fewer empty lists is better
@@ -253,8 +277,26 @@ class SymmetricAlignmentError(ValueError):
     """Thrown when no paths can be found for a particular alignment."""
 
 
-def all_paths_recursive(ptrs, row, col, path=None):
-    """Helper function for enumerating through all possible dynamic programming solutions."""
+def all_paths_recursive(ptrs, row, col, path=None) -> Generator:
+    """Helper function for enumerating through all possible dynamic programming solutions.
+
+    Parameters
+    ----------
+    ptrs : list[list]
+        The list of ptrs output from the assignment function.
+    row : int
+    col : int
+        The (row, col) from which to trace the ptrs back to ptrs[0][0]
+    path : list[tuple]
+        The path "so far" (used for recursion).
+
+    Yields
+    ------
+    list[tuple[int, int]]
+        A valid path corresponding to an assignment encoded in `ptrs`.
+
+
+    """
     if ptrs[row][col] is None:
         raise SymmetricAlignmentError(f"No paths available for this ptrs array.")
     if path is None:
@@ -270,43 +312,72 @@ def all_paths_recursive(ptrs, row, col, path=None):
         )
 
 
-def path2indexmap(path, a, b, multi_wildcard="*"):
+def path2indexmap(
+    path: list[tuple[int, int]],
+    a: Sequence[str],
+    b: Sequence[str],
+    multi_wildcard: str = "*",
+):
     """Convert a path through ptrs into a mapping from row to col indices and a mapping from col
-    to row indices."""
+    to row indices.
+
+    Parameters
+    ----------
+    path : list[tuple[int, int]]
+        Path through ptrs.
+    a : Sequence[str]
+    b : Sequence[str]
+        The string sequences being aligned.
+    multi_wildcard : str, default "*"
+        The symbol appearing in `a` and `b` as the multiple wildcard.
+
+    Returns
+    -------
+    tuple[dict, dict]
+        Mappings a2b_index and b2a_index mapping from indices into `a` to a list of indices into `b`.
+    """
     row, col = len(a), len(b)
-    row2col = defaultdict(list)
-    col2row = defaultdict(list)
+    a2b_index = defaultdict(list)
+    b2a_index = defaultdict(list)
     for drow, dcol in path:
         # When row or col is 0, no additional matching occurs
         if row == 0 or col == 0:
             break
         ai, bi = a[row - 1], b[col - 1]
         if drow == -1 and dcol == -1:
-            row2col[row - 1].insert(0, col - 1)
-            col2row[col - 1].insert(0, row - 1)
+            a2b_index[row - 1].insert(0, col - 1)
+            b2a_index[col - 1].insert(0, row - 1)
         elif drow == -1 and dcol == 0:
             # The column is a wildcard and consumes the row (drow=-1)
             if bi == multi_wildcard:
-                row2col[row - 1].insert(0, col - 1)
-                col2row[col - 1].insert(0, row - 1)
+                a2b_index[row - 1].insert(0, col - 1)
+                b2a_index[col - 1].insert(0, row - 1)
             # The col is not a wildcard (so it doesn't consume anything), and the row is a wildcard that didn't consume anything else
             elif ai == multi_wildcard:
                 pass  # Redundant but illustrative
         elif drow == 0 and dcol == -1:
             # The row is a wildcard and consumes the column (dcol=-1)
             if ai == multi_wildcard:
-                row2col[row - 1].insert(0, col - 1)
-                col2row[col - 1].insert(0, row - 1)
+                a2b_index[row - 1].insert(0, col - 1)
+                b2a_index[col - 1].insert(0, row - 1)
             # The row is not a wildcard (so it doesn't consume anything), and the column is a wildcard that didn't consume anything else
             elif bi == multi_wildcard:
                 pass  # Redundant but illustrative
         row += drow
         col += dcol
-    return row2col, col2row
+    return a2b_index, b2a_index
 
 
-def _indexmap2valuemap(a, b, a2b_index) -> dict | None:
+def _indexmap2valuemap(a: Sequence, b: Sequence, a2b_index: dict) -> dict | None:
     """Convert the index mapping to a mapping between actual values.
+
+    Parameters
+    ----------
+    a : Sequence
+    b : Sequence
+        The original two sequences (may not be of strings).
+    a2b_index : dict
+        The mapping from the indices of `a` to lists of indices of `b`.
 
     Returns
     -------
